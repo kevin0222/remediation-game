@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<!-- 整治大作戰 © 2026 Kevin（李東陽）. All rights reserved. 版權所有，未經授權不得重製、散布、修改或商業使用。 -->
+<meta name="author" content="Kevin（李東陽）">
+<meta name="copyright" content="© 2026 Kevin（李東陽）. All rights reserved.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>整治大作戰</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 一款認真的小桌遊，像現場工程師的作戰板
+   IDEA: 場址平面圖 + 監測井 + 整治工法卡，污染團在土層底下慢慢往下游走
+   PICTURE: 8×8 的場址棋盤本身，土色未知格、藍色地下水流向、橘紅色污染團
+   COLOUR and TYPE: 土壤褐為底、地下水藍為輔、污染橘紅為警示；Noto Sans TC
+   LAYOUT: 狀態列 → 棋盤 → 工法卡 → 下一季按鈕 → 紀錄 → 規則 → 版權列 */
+:root{color-scheme:light dark;
+--bg:light-dark(#efe6d6,#17120e);--ink:light-dark(#2a1d14,#f1e7da);--mut:light-dark(#7a6656,#b5a291);
+--frame:light-dark(#3b2a1e,#0b0806);--soil:light-dark(#c9ab80,#5a4532);--soil2:light-dark(#b8986c,#4c3a2a);
+--water:#1f6f9f;--card:light-dark(#fbf7f0,#251d17);--line:light-dark(#d9cbb7,#3a2e25);--acc:#e2553a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1100px;margin:0 auto;padding:20px max(4vw,14px) 0}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.05;margin:0 0 4px;font-weight:900;text-wrap:balance}
+.sub{color:var(--mut);margin:0 0 16px;font-size:15px}
+.game{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:22px;align-items:start}
+@media(max-width:820px){.game{grid-template-columns:minmax(0,1fr)}}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.st{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.st b{display:block;font-size:20px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.st span{font-size:13px;color:var(--mut)}
+.board{background:var(--frame);border-radius:16px;padding:12px;box-shadow:0 10px 30px -12px #0008}
+.flow{display:flex;justify-content:space-between;align-items:center;color:#cfe6f3;font-size:13px;padding:0 4px 8px;gap:8px}
+.flow i{flex:1;height:2px;background:linear-gradient(90deg,#5fb0dc33,#5fb0dc);position:relative}
+.flow i::after{content:"";position:absolute;right:-2px;top:-5px;border:6px solid transparent;border-left:9px solid #5fb0dc}
+.grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;position:relative}
+.c{aspect-ratio:1;border:0;border-radius:6px;background:var(--soil);background-image:radial-gradient(var(--soil2) 1.2px,transparent 1.4px);background-size:9px 9px;
+ position:relative;font:700 clamp(11px,2.4vw,15px) "Noto Sans TC";color:#1b120c;cursor:pointer;padding:0;font-variant-numeric:tabular-nums;transition:transform .12s}
+.c:hover{transform:scale(1.06);z-index:2}.c:focus-visible{outline:3px solid #fff;outline-offset:1px;z-index:3}
+.field{display:flex;gap:0;align-items:stretch}
+.gw{position:relative;flex:1}
+.plant{position:absolute;left:-4px;transition:none;top:-4px;bottom:-4px;width:calc((100% - 21px)*3/8 + 6px + 8px);border:2px dashed #f3e3c8;border-radius:9px;pointer-events:none}
+.plant span{position:absolute;top:-11px;left:8px;background:var(--frame);color:#f3e3c8;font-size:12px;padding:0 5px;line-height:1.5}
+.off{width:clamp(34px,9%,52px);margin-left:8px;border-left:3px dashed #e2553a;background:repeating-linear-gradient(135deg,#ffffff0d 0 6px,transparent 6px 12px);border-radius:0 8px 8px 0;
+ display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:6px 2px;color:#f1b5a6;font-size:12px;text-align:center}
+.off .pl,.off .ow{writing-mode:vertical-rl;letter-spacing:2px}
+.off .pl{color:#ff8a70;font-weight:700}
+.off .hw{background:#3d6b8a;color:#fff;border-radius:50%;width:28px;height:28px;display:grid;place-items:center;font-size:10px;line-height:1}
+.off.hit{background:#e2553a55}.off.hit .hw{background:#e2553a}
+.c .bd{position:absolute;font-size:10px;line-height:1;padding:2px 3px;border-radius:4px;color:#fff;font-weight:700}
+.bd.w{left:2px;top:2px;background:#1b120c}.bd.p{right:2px;top:2px;background:var(--water)}.bd.e{left:2px;bottom:2px;background:#4b8f3a}
+.bd.s{right:2px;bottom:2px;background:#7b2cbf}.c.prb{box-shadow:inset -5px 0 0 #8d99ae}
+.c .v{position:relative}
+.ylab{display:flex;justify-content:space-between;color:#cbb59c;font-size:12px;padding:8px 4px 0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;color:var(--mut);margin:10px 2px 0}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--k);margin-right:5px;vertical-align:-1px}
+.panel h2{font-size:20px;margin:0 0 8px}
+.tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tool{text-align:left;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:12px;padding:9px 11px;min-height:44px;cursor:pointer;font:inherit}
+.tool b{display:flex;justify-content:space-between;gap:6px;font-size:15px}.tool b em{font-style:normal;color:var(--acc);white-space:nowrap}
+.tool small{display:block;color:var(--mut);font-size:13px;line-height:1.4;margin-top:2px}
+.tool.on{border-color:var(--water);box-shadow:0 0 0 3px #1f6f9f33}.tool:disabled{opacity:.45;cursor:not-allowed}
+.opt{display:flex;align-items:center;gap:10px;font-size:15px;margin:10px 2px;line-height:1.4}.opt input{flex:none;width:22px;height:22px;min-width:22px;margin:0;accent-color:var(--water)}
+.msg{min-height:26px;font-size:15px;margin:6px 2px;color:var(--water);font-weight:700}
+.next{width:100%;min-height:54px;border:0;border-radius:12px;background:var(--water);color:#fff;font:900 19px "Noto Sans TC";cursor:pointer;margin:4px 0 6px}
+.next:disabled{background:#888}.ghost{background:transparent;color:var(--ink);border:2px solid var(--line);font-size:16px;min-height:44px}
+.event{background:var(--card);border-left:5px solid var(--acc);border-radius:10px;padding:10px 12px;margin:8px 0;font-size:15px}
+.log{max-height:220px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px}
+.log p{margin:3px 0}.log .q{color:var(--mut);font-weight:700;margin-top:8px}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:22px 0}
+summary{cursor:pointer;font-weight:700;font-size:17px;min-height:30px}
+details li{margin:4px 0}
+.end{display:none;margin:0 0 18px}
+.end.show{display:block}
+.end>div{background:var(--card);border:2px solid var(--water);border-radius:16px;padding:18px 20px}
+.end .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}@media(max-width:600px){.end .row{grid-template-columns:minmax(0,1fr)}}
+.vt{display:grid;grid-template-columns:1fr 1fr;gap:0;border:2px solid var(--water);border-radius:10px;overflow:hidden;margin:12px 0 10px}
+.vt button{min-height:44px;border:0;background:transparent;color:var(--ink);font:700 15px 'Noto Sans TC';cursor:pointer}.vt button.on{background:var(--water);color:#fff}
+.cmp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}.cmp div{background:var(--bg);border-radius:8px;padding:8px}.cmp span{display:block;font-size:13px;color:var(--mut)}.cmp b{font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.vlab{color:#fff;background:#7b2cbf;border-radius:6px;font-size:13px;padding:3px 8px;margin:0 0 8px;display:none}.vlab.on{display:inline-block}
+.ptl{display:grid;gap:6px;margin:4px 0 6px}.ptl:empty{display:none}
+.pr{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 6px 6px 12px;font-size:15px}
+.pr em{font-style:normal;font-size:13px;color:var(--mut)}
+.pr button{min-height:40px;min-width:92px;border-radius:8px;border:0;font:700 14px 'Noto Sans TC';cursor:pointer;background:var(--water);color:#fff}.pr button.off{background:#888}
+.bd.p.off{background:#888}
+.plan{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 10px;background:var(--card);border:2px solid #7b2cbf;border-radius:12px;padding:8px 8px 8px 12px;margin-bottom:10px;font-size:15px}
+.plan>span{flex:1 1 180px}.plan em{display:block;font-style:normal;font-size:13px;color:var(--mut)}
+.plan button{min-height:44px;border:0;border-radius:8px;background:#7b2cbf;color:#fff;font:700 14px 'Noto Sans TC';padding:0 12px;cursor:pointer;white-space:nowrap}
+.plan.ok{border-color:#2a8a4a}
+.pk{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px}.pk label{display:flex;align-items:center;gap:5px;min-height:32px;font-size:15px}.pk input{width:18px;height:18px}
+.plan button:disabled{background:#999}
+.tool small.lk{color:#7b2cbf;font-weight:700}
+.bd.vc{right:2px;bottom:2px;background:#c2410c}
+.tg{grid-column:1/-1;font-weight:700;font-size:14px;color:var(--mut);margin:4px 2px -2px}
+.c.kg{background-color:#e2cfa2;background-image:radial-gradient(#a98e62 2.2px,transparent 2.6px);background-size:10px 10px}
+.c.kc{background-color:#7a5c44;background-image:none}
+.c .ar{position:absolute;left:50%;top:1px;font-size:12px;line-height:1;color:#1f6f9f;font-weight:900;pointer-events:none}
+.c.kc .ar{color:#cfe6f3}
+.c.pe{outline:2px dashed #1f6f9f88;outline-offset:-3px}
+
+.sh{display:flex;align-items:center;gap:8px;font-weight:900;font-size:17px;margin:0 0 8px}
+.sh i{font-style:normal;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--water);color:#fff;font-size:14px}
+.stp{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
+.stp .plan{margin:0}.stp .tool{background:var(--bg)}
+.news{margin-bottom:12px}.news .event{margin:0 0 6px}.news .sh{font-size:15px;margin-bottom:6px}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:2px solid var(--water);border-radius:10px;overflow:hidden;margin-bottom:10px}
+.tabs button{min-height:44px;border:0;background:transparent;color:var(--ink);font:700 15px 'Noto Sans TC';cursor:pointer}
+.tabs button.on{background:var(--water);color:#fff}
+.opts:empty,.opts.hide{display:none}.opts{margin-top:10px;background:#1f6f9f14;border:2px solid var(--water);border-radius:12px;padding:6px 10px}.opts::before{content:'加購選項（施作前勾選）';display:block;font-size:13px;font-weight:700;color:var(--water);margin:2px 0 2px}.opts .opt{margin:0;padding:8px 0;min-height:44px;border-bottom:1px dashed var(--line);cursor:pointer}.opts .opt:last-child{border-bottom:0}
+.fc{margin:0;font-size:15px;color:var(--mut)}.fc b{color:var(--ink)}
+.lg{margin:0}.lg .log{max-height:260px;margin-top:8px}
+.bar{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;gap:8px;padding:10px max(4vw,14px);background:var(--frame);color:#f1e7da;box-shadow:0 -6px 20px -10px #0009}
+.bar .msg{flex:1;margin:0;color:#f1e7da;font-size:14px;line-height:1.4;min-height:0}
+.bar .next{width:auto;min-width:130px;margin:0;min-height:48px;font-size:17px;padding:0 14px}
+.cx{display:none;min-height:44px;border:1px solid #ffffff55;background:transparent;color:#fff;border-radius:10px;padding:0 12px;font:700 14px 'Noto Sans TC';cursor:pointer}.cx.on{display:block}
+.panel h2{display:none}
+
+#scn h3{font-size:clamp(20px,4vw,26px)}
+.sites{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media(max-width:600px){.sites{grid-template-columns:minmax(0,1fr)}}
+.sites button{text-align:left;background:var(--bg);color:var(--ink);border:2px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;cursor:pointer;min-height:44px}
+.sites button b{display:block;font-size:15px}.sites button small{display:block;color:var(--mut);font-size:13px;line-height:1.45;margin-top:2px}
+.sites.dif{grid-template-columns:repeat(3,minmax(0,1fr))}@media(max-width:600px){.sites.dif{grid-template-columns:minmax(0,1fr)}}
+.sites .bst{color:#2a8a4a;font-weight:700}
+#cont button{width:100%;margin-top:10px;background:#2a8a4a}
+.sites button.on{border-color:var(--water);box-shadow:0 0 0 3px #1f6f9f33}
+.tut{display:none;background:#fff8d6;color:#3b2a1e;border:2px solid #e0b400;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:15px}
+.tut.on{display:block}.tut b{display:block;font-size:13px;color:#8a6a00;margin-bottom:2px}
+.tut .tr{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}.tut button{min-height:36px;border:1px solid #c9a200;background:transparent;border-radius:8px;padding:0 12px;font:700 13px 'Noto Sans TC';color:#6b5200;cursor:pointer}
+.hl{animation:hl 1.4s ease-in-out infinite;border-radius:12px}
+@keyframes hl{0%,100%{box-shadow:0 0 0 0 #e0b40000}50%{box-shadow:0 0 0 5px #e0b400cc}}
+.grade{float:right;width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:900 44px/1 'Noto Sans TC';color:#fff;margin:0 0 8px 12px}
+.grade:empty{display:none}
+/* 動畫 */
+.c::before{pointer-events:none}
+@keyframes drill{0%{transform:translateY(-5px)}25%{transform:translateY(2px)}45%{transform:translateY(-2px)}65%{transform:translateY(1px)}100%{transform:none}}
+@keyframes bit{0%{top:-45%;opacity:1}75%{top:25%;opacity:1}100%{top:25%;opacity:0}}
+@keyframes rip{from{transform:scale(.15);opacity:.95}to{transform:scale(1.5);opacity:0}}
+@keyframes sweep{from{transform:translateX(-110%)}to{transform:translateX(110%)}}
+@keyframes rev{from{opacity:.15;filter:blur(2px)}to{opacity:1;filter:none}}
+@keyframes dust{0%{transform:scale(.2);opacity:1}100%{transform:scale(1.8);opacity:0}}
+@keyframes shake{0%,100%{transform:none}20%{transform:translate(-2px,1px)}40%{transform:translate(2px,-1px)}60%{transform:translate(-1px,-2px)}80%{transform:translate(1px,2px)}}
+@keyframes wall{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes pulse{0%{filter:brightness(1.6)}100%{filter:none}}
+@keyframes tick{0%{filter:brightness(1.3) saturate(1.4)}100%{filter:none}}
+.c.fx-drill{animation:drill .6s ease-out var(--d,0s) both}
+.c.fx-drill::before{content:'';position:absolute;left:50%;top:-45%;width:5px;height:60%;margin-left:-2px;border-radius:2px;background:linear-gradient(#777,#333);animation:bit .75s ease-in var(--d,0s) forwards}
+.c.fx-isco::before,.c.fx-erd::before,.c.fx-ring::before{content:'';position:absolute;inset:6%;border-radius:50%;border:3px solid #9b5de5;animation:rip .9s ease-out var(--d,0s) both}
+.c.fx-erd::before{border-color:#4b8f3a;border-style:dotted;border-width:4px}
+.c.fx-ring::before{border-color:#1f6f9f;animation-iteration-count:2}
+.c.fx-ert{overflow:hidden}.c.fx-ert::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,#ffffffcc,transparent);animation:sweep .45s linear var(--d,0s) both}
+.c.fx-rev{animation:rev .6s ease-out var(--d,0s) both}
+.c.fx-mip{animation:pulse .7s ease-out var(--d,0s) both}
+.c.fx-dig{animation:shake .5s linear var(--d,0s) 2}
+.c.fx-dig::before{content:'';position:absolute;inset:0;border-radius:50%;background:radial-gradient(#8a6a4acc,#8a6a4a00 70%);animation:dust .9s ease-out var(--d,0s) both}
+.c.fx-wall::before{content:'';position:absolute;right:0;top:0;bottom:0;width:6px;background:#8d99ae;transform-origin:top;animation:wall .5s ease-out var(--d,0s) both}
+.c.fx-seal{animation:pulse .6s ease-out reverse}
+#grid.tick{animation:tick .7s ease-out}
+@media(prefers-reduced-motion:reduce){.c[class*="fx-"],.c[class*="fx-"]::before,#grid.tick,.hl{animation:none!important}.c[class*="fx-"]::before{display:none}}
+.tip{font-size:13px;color:var(--mut);margin:6px 2px 0}
+.wchart{display:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px}.wchart.on{display:block}
+.wchart .wh{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700}
+.wchart .wh button{min-height:36px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:8px;padding:0 10px;font:inherit;font-size:13px;cursor:pointer}
+.wchart .fig{min-height:200px;margin-top:6px}.wchart .lg2{display:flex;gap:14px;font-size:13px;color:var(--mut);flex-wrap:wrap}
+.wchart .lg2 i{display:inline-block;width:18px;height:3px;vertical-align:4px;margin-right:4px}
+.plan.rk{margin-top:8px;border-color:#6b4f3a}.plan.rk.ok{border-color:#2a8a4a}
+.bldg{position:absolute;pointer-events:none;border:2px solid #f3e3c8;border-radius:6px;background:repeating-linear-gradient(45deg,#ffffff1f 0 4px,transparent 4px 9px)}
+.bldg span{position:absolute;bottom:-10px;right:6px;background:var(--frame);color:#f3e3c8;font-size:11px;padding:0 4px;line-height:1.5}
+.bldg.hl{animation:hlb 1.4s ease-in-out infinite}@keyframes hlb{0%,100%{box-shadow:0 0 0 2px #e2553a66}50%{box-shadow:0 0 0 6px #e0b400cc}}
+.bldg.vi{border-color:#e2553a;box-shadow:0 0 0 2px #e2553a66}.bldg.vi span{color:#ff8a70}
+.fbk{border-color:#e0b400}.fbk summary{color:#8a6a00}
+.fbn{color:var(--mut);font-size:14px;margin:6px 0 10px}
+.fq{margin:0 0 14px}.fq>b{display:block;font-size:15px;margin-bottom:6px}.fq>b small{font-weight:400;color:var(--mut);font-size:13px}
+.ch{display:flex;flex-wrap:wrap;gap:6px}
+.ch label{display:flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border:2px solid var(--line);border-radius:999px;cursor:pointer;font-size:14px;background:var(--bg)}
+.ch input{position:absolute;opacity:0;pointer-events:none}
+.ch label:has(input:checked){border-color:var(--water);background:#1f6f9f1f;font-weight:700}
+.ch label:has(input:focus-visible){outline:3px solid var(--water)}
+.fq textarea{width:100%;min-height:72px;font:16px/1.5 'Noto Sans TC';padding:8px 10px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.fbb{display:flex;flex-wrap:wrap;gap:8px}.fbb button{width:auto;flex:1 1 180px;margin:0}
+.fbs{font-size:15px;font-weight:700;color:var(--water);margin-top:8px;min-height:20px}.fbs.err{color:var(--acc)}
+.rst{background:none;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:6px 12px;font:inherit;font-size:14px;cursor:pointer;min-height:36px}
+.end h3{font-size:30px;margin:0 0 6px;line-height:1.1}
+.clim{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;margin:-6px 0 14px;color:var(--mut)}.clim b{color:var(--ink)}
+.bd.h{left:50%;transform:translateX(-50%);bottom:2px;background:#555}
+.copy{background:#5f5f5f;color:#eee;text-align:center;font-size:13px;padding:10px 12px;margin-top:24px}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.c .bd{font-size:8px;padding:1px 2px}}
+@media(prefers-reduced-motion:reduce){.c{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>整治大作戰 <small style="font-size:16px;font-weight:700;color:var(--water)">試玩版 v0.19</small></h1>
+<p class="sub">環保局在一口監測井驗出 TCE 超標，你的團隊受託進場。用 <span id="subq">20 季、2,600 萬</span>預算找出它、控制它，讓主管機關同意解除列管。</p>
+
+<div class="clim" id="clim"></div>
+<div class="tut" id="tut"></div>
+<div class="end" id="scn"><div>
+ <h3>選擇場址</h3><p>隨機場址每局都不一樣；教學關卡的地層固定，適合第一次玩或教育訓練統一講解。</p>
+ <div class="sites" id="sites"></div>
+ <div id="cont"></div>
+ <h3 style="margin-top:16px">選擇難度</h3>
+ <div class="sites dif" id="difs"></div>
+ <h3 style="margin-top:16px">選擇氣候情境，開始遊戲</h3><p>情境決定極端天氣出現的頻率，以及它隨時間惡化的速度。</p>
+ <div class="row"><button class="next" data-s="low">低排放情境<br><small style="font-weight:400;font-size:14px">極端事件少，惡化緩慢</small></button>
+ <button class="next" data-s="high" style="background:#b23a2a">高排放情境<br><small style="font-weight:400;font-size:14px">極端事件多，每季明顯惡化</small></button></div>
+</div></div>
+<div class="end" id="end"><div>
+ <div class="grade" id="gr"></div><h3 id="eT"></h3><p id="eP"></p>
+ <div class="vt" id="vt"><button data-v="start">開局真實分布</button><button data-v="end">結束時真實分布</button></div>
+ <div class="cmp" id="cmp"></div>
+ <button class="next" id="again">再玩一局</button>
+ <button class="next ghost" id="fbgo">給開發者回饋（約 2 分鐘）</button>
+</div></div>
+<div class="game">
+<section class="lhs">
+ <div class="stats">
+  <div class="st"><span>季度</span><b id="sQ"></b></div>
+  <div class="st"><span>預算（萬元）</span><b id="sB"></b></div>
+  <div class="st"><span>監測井</span><b id="sW"></b></div>
+  <div class="st"><span>連續達標</span><b id="sS"></b></div>
+ </div>
+ <div class="news"><div class="sh">本季狀況</div><div id="ev"></div></div>
+ <div class="board">
+  <div class="vlab" id="vlab"></div>
+  <div class="flow"><span>上游</span><i></i><span>地下水流向 → 下游場界</span></div>
+  <div class="field">
+   <div class="gw"><div class="grid" id="grid"></div><div class="plant"><span>廠區</span></div><div class="bldg" id="bldg"><span>廠房</span></div></div>
+   <div class="off" id="off"><span class="pl">場界</span><span class="hw">民井</span><span class="ow">場外</span></div>
+  </div>
+  <div class="ylab"><span>虛線框＝廠區（可開挖），左側為上游背景區</span><span>紅線＝場界，越過即污染場外</span></div>
+ </div>
+ <div class="legend">
+  <span id="hlab" style="display:none;--k:#e2cfa2">淺色粗點＝礫石（高 K）</span><span id="hlab2" style="display:none;--k:#7a5c44">深褐＝黏土（低 K）　藍色箭頭＝地下水流向　藍虛框＝微水／抽水試驗的估計值</span>
+  <span style="--k:#9fd3e6">&lt;1× 標準</span><span style="--k:#f4d35e">1–3×</span><span style="--k:#ee964b">3–10×</span><span style="--k:#d1495b">10–30×</span><span style="--k:#6a1b4d">&gt;30×</span>
+ </div>
+  <p class="tip">不選工具時，點監測井可以看濃度趨勢圖。</p>
+  <div class="wchart" id="wchart"></div>
+</section>
+
+<section class="panel">
+ <div class="stp"><div class="sh"><i>1</i>整治計畫與結案策略</div><div class="plan" id="plan"></div><div class="plan rk" id="risk"></div></div>
+ <div class="stp"><div class="sh"><i>2</i>選擇行動，再點棋盤施作</div>
+  <div class="tabs" id="tabs"></div>
+  <div class="tools" id="tools"></div>
+  <div class="ptl" id="ptl"></div>
+  <div class="opts" id="opts">
+   <label class="opt" id="o-buf"><input type="checkbox" id="buf"> 加 pH 緩衝（+30 萬，避免酸化，效果加倍）</label>
+   <label class="opt" id="o-bio"><input type="checkbox" id="bio"> 加生物添加（+40 萬，植入脫氯菌，避免卡在 DCE／VC）</label>
+   <label class="opt" id="o-hi"><input type="checkbox" id="hi"> 加防洪架高（+40 萬，淹水不停機）</label>
+  </div>
+ </div>
+ <div class="stp"><div class="sh"><i>3</i>結束本季</div><p class="fc" id="fc"></p></div>
+ <details class="lg"><summary>工作紀錄</summary><div class="log" id="log"></div></details>
+</section>
+</div>
+
+<details class="fbk" id="fbd">
+<summary>意見回饋（約 2 分鐘）</summary>
+<p class="fbn">謝謝你試玩！你的回饋會直接幫助這款遊戲變得更好玩、更貼近現場。這局的場址、難度和評等會自動附上。</p>
+<form id="fbf" novalidate></form>
+<div class="fbs" id="fbs"></div>
+</details>
+<details>
+<summary>遊戲規則</summary>
+<ul>
+ <li>遊戲從環保局在某口既有監測井（標「環」）檢出超標開始，這口井會一直保留，也算在解除列管的井數裡。</li>
+ <li><b>ERD 強化還原脫氯</b>：注入碳源（如乳化油），讓微生物把 TCE 逐步脫氯。第 1 季是馴化期效果較弱，第 2–4 季最強，約 6 季後碳源耗盡。打在源頭區也能加速削減源頭。沒加 pH 緩衝時，地下水酸化會讓效果打對折。沒有<b>生物添加</b>（植入 Dehalococcoides 等脫氯菌）時，脫氯會依序 TCE → cis-1,2-DCE → VC → 乙烯：約 6 成機率<b>卡在 cis-DCE</b>（最常見），約 1.5 成卡在 VC，約 2.5 成本土菌就能完全脫氯。格子會標「DCE」或「VC」，趨勢圖可以看到 TCE 下降、DCE 先升後降。加了生物添加就能一路脫氯到乙烯。ISCO 和抽出處理對三種都有效。</li>
+ <li><b>源頭開挖</b>：只能在廠區內，一季只能挖一處。挖中源頭可移除約 80% 的源頭量，污染釋出大幅下降；同一格可以再<b>加深開挖</b>一次（含降水、擋土，400 萬），把剩下的源頭完全清除。不過已經流到下游的污染團不會消失，只靠開挖很難在期限內結案，要搭配 ERD、ISCO 或 PRB。挖錯位置只會清掉那一格的土，250 萬照付。</li>
+ <li><b>調查工具</b>：監測井（每季持續讀數）、土壤鑽探（單點一次，可確認是不是源頭）、MIP（3×3 粗估，只看本季）、地電阻 ERT（整條橫列，只抓 10 倍以上的強異常，看本季）、微水試驗（點一口井，只得到井位那一格的 K，看不出流向）、抽水試驗（1 口抽水井加最近的 2 口觀測井，得到沿線的<b>等效平均</b> K 和三井推得的流向）、水力層析 HT（每口井<b>輪流</b>抽水、其他井觀測，聯合反推井群範圍內<b>逐格</b>的 K 和流向，會覆蓋前兩者的估計）。微水和抽水試驗的結果以藍虛框標示。同樣 3 口井，只做一次抽水試驗看到的是平均，輪流抽水做層析才看得到異質性。</li>
+ <li><b>蒸氣入侵</b>：廠區內有一棟廠房（斜線框）。污染團流到廠房下方時，員工會聞到溶劑味，環保局要求 2 季內完成評估：用「土壤氣體調查」確認風險，風險確認就要裝「子平板降壓系統 SSD」（60 萬，每季 3 萬，不需計畫核定）。逾期每季罰 40 萬，沒處理也不能解除列管。</li>
+ <li><b>風險評估結案</b>：源頭處理後，可以提送健康風險評估（80 萬，審查約 2 季，蒸氣入侵沒處理不會通過）。核定後，場內改用 5 倍管制標準的風險目標判定，場界仍須低於管制標準；但每季多 8 萬風險管理與長期監測費，結案評等也會扣分。適合預算或時間快不夠的時候。</li>
+ <li><b>封井</b>：調查用的井如果設在污染核心、遲遲降不下來，可以花 5 萬封井，不再列入達標判定，也省下每季採樣費。環保局的稽查井不能封，而且至少要保留 4 口井。</li>
+ <li><b>黏土回擴散</b>：污染經過黏土時會滲進黏土基質，周圍變乾淨後再慢慢釋放出來，所以黏土附近的濃度會拖尾、反覆超標，要多一點耐心收尾。</li>
+ <li><b>教學關卡</b>：開局可以選隨機場址，或三個地層固定的教學關卡（古河道上的源頭、場界旁的黏土、偏斜的流向），適合第一次玩和教育訓練。</li>
+ <li><b>結局評等</b>：結案後依使用季數、剩餘預算、場界罰款和複驗不合格次數，評為 S／A／B／C；沒能結案為 D。</li>
+ <li><b>含水層異質性</b>：每局的 K 值是隨機場，有一條蜿蜒的礫石古河道（高 K）和一塊黏土透鏡體（低 K），區域水力坡降也可能略微偏斜，所以污染團不會筆直往右走，會沿著高 K 帶歪斜、繞過黏土。水力層析的範圍取決於井群的分布：井越多、越分散，看到的範圍越大，可以重複做來擴大範圍。</li>
+ <li>濃度以「管制標準的倍數」表示。只有<b>監測井</b>位置會持續顯示濃度，其他格子是未知土層。</li>
+ <li>廠區位置每局隨機，可能在上游、也可能在中段；左側是上游背景區，可以設背景井對照。污染源藏在廠區內，它會依剩餘的源頭量每季釋出污染（源頭量越少、釋出越少），污染隨地下水往右平流、上下延散，並有約 6% 的自然衰減（MNA），其中一小部分是本土菌的自然還原脫氯，所以沒打 ERD 的井也常驗得到少量 cis-DCE；源頭移除後，熱區會隨時間自己慢慢下降。</li>
+ <li><b>整治計畫</b>：ISCO、ERD、PRB 和開挖要寫進整治計畫、審查核定後才能施作。提送時勾選要納入的工法，基本 30 萬，每多一種 +5 萬；勾越多越有彈性，但被要求補件的機率越高（補件 10 萬，再審 1 季）。核定前只能做調查和抽出處理應變。第 1 季就提送，第 2 季就能動工。之後要加工法須辦<b>計畫變更</b>（15 萬，當季審查）。</li>
+ <li><b>解除列管條件</b>：至少 4 口監測井，其中至少 1 口在最右欄場界，所有井<b>連續 2 季</b>低於標準後提出申請；下一季環保局會在<b>全場址</b>採樣複驗，場內每一格的 TCE、cis-DCE 和 VC 都要低於各自的管制標準才結案。複驗不合格罰 20 萬，達標季數歸零。所以監測井沒涵蓋到的地方也要處理乾淨。</li>
+ <li><b>行政事件</b>：審查會延期、環保局督察罰款、環保局要求計畫修正（暫停 1 季新增工法）。</li>
+ <li>棋盤右側紅色虛線是<b>場界</b>，外面是場外民井。最右欄實際濃度超過標準時，代表污染已越過場界、民井檢出，民井會變紅，每季罰 50 萬。</li>
+ <li>每季結束會抽一張事件卡：陳情、加測、藥劑缺貨、DNAPL 反彈、追加預算，或<b>極端氣候</b>事件。</li>
+ <li><b>極端氣候</b>：開局選低排放或高排放情境。極端降雨會沖出擾動帶殘留污染；乾旱會讓濃度上升、抽水效率下降；淹水會讓未架高的抽水設備停機；高溫會加快 ERD 降解。高排放情境下，極端事件的機率每季明顯上升。</li>
+ <li><b>抽出處理是物理去除</b>：濃度高時每季可去除四成以上，濃度降低後會進入拖尾，每季只剩一成多，效益很差。列表會顯示抽出水濃度和本季去除率，出現「已拖尾」就可以考慮暫停，改用 ERD 或 MNA 收尾。</li>
+ <li><b>抽出處理可隨時暫停或重新啟動</b>：暫停時不收運轉費，但也不再圍堵和抽除污染。每次停機（水位回升）和重新啟動（洩降）都等於一次<b>免費的抽水試驗</b>：以抽水井為抽水點、最近 2 口監測井為觀測井，得到沿線的等效 K 和流向，跟實務上利用整治系統運轉資料做水文地質判讀一樣。暫停期間沒有保養，重新啟動要付維修費：基本 10 萬，每停 1 季加 5 萬，最多 60 萬；停機時若遇淹水又沒架高，再加 40 萬泡水修復。前期先抽水止血、中後期改用其他工法或 MNA，是常見的策略。</li>
+ <li><b>每季固定支出</b>：專案管理 15 萬、每口監測井採樣分析 4 萬、每套抽出處理運轉 15 萬。井設越多、拖越久，花費越高。</li>
+ <li><b>難度</b>：簡單（3,000 萬、24 季，壞事件少、審查寬鬆、場界罰 30 萬）、標準（2,600 萬、20 季、罰 50 萬）、專家（2,000 萬、16 季，壞事件多、審查嚴格、罰 80 萬）。</li>
+ <li>預算花光或期限用完就失敗。遊戲結束後可以切換「開局真實分布」和「結束時真實分布」，對照你當初看不到的污染範圍和最後的整治成果。</li>
+</ul>
+</details>
+</div>
+
+
+<div class="copy" id="copy">© 2026 Kevin（李東陽）｜整治大作戰　版權所有，未經授權請勿轉載</div>
+<div class="bar" id="bar"><div class="msg" id="msg"></div><button class="cx" id="cancel">取消</button><button class="next" id="next">結束本季 ▶</button></div>
+
+<script>
+{
+const N=8,STD=1,WELLQ=4,PMQ=15;
+const DIF={easy:{n:'簡單',s:'預算 3,000 萬、24 季，壞事件少、審查較寬鬆',bud:3000,q:24,ev:.6,pass:.1,fine:30},
+ norm:{n:'標準',s:'預算 2,600 萬、20 季',bud:2600,q:20,ev:1,pass:0,fine:50},
+ hard:{n:'專家',s:'預算 2,000 萬、16 季，壞事件多、審查嚴格、罰款重',bud:2000,q:16,ev:1.5,pass:-.15,fine:80}};
+let curDif='norm',D=DIF.norm,MAXQ=20,BUD0=2600;
+const TOOLS=[
+ {k:'well',n:'監測井',c:40,g:1,d:'每季讀取濃度，採樣費 4 萬/季'},
+ {k:'bore',n:'土壤鑽探',c:15,g:1,d:'單點一次採樣，可判定是否為源頭'},
+ {k:'mip',n:'MIP 篩測',c:25,g:1,d:'3×3 範圍粗估高低，只看本季'},
+ {k:'ert',n:'地電阻 ERT',c:35,g:1,d:'整條測線（橫列），只抓高濃度異常'},
+ {k:'slug',n:'微水試驗',c:10,g:1,d:'點一口井；只得到井位那一格的 K'},
+ {k:'pump',n:'抽水試驗',c:35,g:1,d:'需 3 口井；1 抽 2 觀，得到沿線平均 K 與流向'},
+ {k:'ht',n:'水力層析 HT',c:60,g:1,d:'需 3 口井以上；逐格反推井群範圍的 K 與流向'},
+ {k:'sgas',n:'土壤氣體調查',c:25,g:1,d:'點廠房內格子；評估蒸氣入侵風險'},
+ {k:'seal',n:'封井',c:5,g:1,d:'廢除已設的監測井，不再列入達標判定'},
+ {k:'isco',n:'ISCO 注藥',c:90,d:'3×3 立即降 75%，下季約 1/4 脫附反彈'},
+ {k:'eos',n:'ERD 強化還原脫氯',c:70,d:'3×3 持續 6 季，先慢後強；沒植菌常卡在 DCE'},
+ {k:'pt',n:'抽出處理',c:150,d:'水力圍堵 3×3；高濃度去除快，低濃度拖尾'},
+ {k:'prb',n:'PRB 反應牆',c:200,d:'直向 3 格，攔截 90% 通過通量'},
+ {k:'ssd',n:'子平板降壓 SSD',c:60,d:'點廠房；阻斷蒸氣入侵，運轉 3 萬/季，免計畫核定'},
+ {k:'dig',n:'源頭開挖',c:250,d:'限廠區內、每季 1 處；挖中源頭移除約 80%'}
+];
+let S,sel=null,tab='inv',TUT_OFF=false,fxT;
+try{TUT_OFF=localStorage.getItem('rg_tut')==='1'}catch(e){}
+const TUT=[
+ {t:'先選場址和氣候情境。第一次玩建議選「教學一」。',el:'#scn>div',done:()=>!!S.scn},
+ {t:'在「整治計畫」勾選要用的工法，按「提送審查」。這一季結束時就會出審查結果，核定後才能施作。',el:'#plan',done:()=>!!(S.rev||S.ok.size)},
+ {t:'從紫色「環」字的環保局井出發，到「調查」分頁用土壤鑽探、地電阻或監測井往上游找源頭。',el:'#tools',done:()=>S.bored.size||Object.keys(S.ert).length||S.wells.size>1||S.htK.size||S.pk.size},
+ {t:'這一季的行動做完了，按下方「結束本季」，會扣固定支出並抽一張事件卡。',el:'#next',done:()=>S.q>1},
+ {t:'每季先看棋盤上方的「本季狀況」。計畫核定後，到「整治」分頁施作工法，記得優先處理源頭。',el:'.news',done:()=>S.q>3||(S.dug.size||S.eos.length||S.prb.size||S.isRbUsed)}
+];
+function renderTut(){const el=$('tut');document.querySelectorAll('.hl').forEach(x=>x.classList.remove('hl'));
+ if(!S||S.over){el.classList.remove('on');return}
+ const k=TUT.findIndex(t=>!t.done());
+ // 黃色閃爍提示：不管新手引導開或關，都標出下一步；蒸氣入侵待處理時標出廠房
+ const hlEl=(S.vi==='alert'||S.vi==='conf')&&!S.ssd?'#bldg':k>=0?TUT[k].el:null;if(hlEl){const tg=document.querySelector(hlEl);if(tg)tg.classList.add('hl')}
+ if(TUT_OFF){el.classList.remove('on');return}
+ if(k<0){TUT_OFF=true;try{localStorage.setItem('rg_tut','1')}catch(e){}el.classList.remove('on');return}
+ el.classList.add('on');el.innerHTML=`<b>新手引導 ${k+1}/${TUT.length}</b>${TUT[k].t}<div class="tr"><button id="tskip">略過引導</button></div>`;
+}
+function fx(i,k,d=0){S.fx[i]={k,d}}
+const RP=(k,v)=>v instanceof Set?{__s:[...v]}:v instanceof Map?{__m:[...v]}:v,RV=(k,v)=>v&&typeof v==='object'&&v.__s?new Set(v.__s):v&&typeof v==='object'&&v.__m?new Map(v.__m):v;
+function save(){if(!S||S.over||!S.scn)return;try{S.evh=$('ev').innerHTML;localStorage.setItem('rg_save',JSON.stringify({lv:S.lv,dif:S.dif,q:S.q,S},RP))}catch(e){}}
+function resume(){let o;try{o=JSON.parse(localStorage.getItem('rg_save'),RV)}catch(e){return say('存檔讀取失敗。')}if(!o)return;
+ S=o.S;S.fx={};S.dce=S.dce||new Array(N*N).fill(0);curLv=S.lv;curDif=S.dif;D=DIF[curDif];MAXQ=D.q;BUD0=D.bud;sel=null;tab='inv';
+ $('ev').innerHTML=S.evh||'';$('log').innerHTML=S.logs.join('');placePlant();$('end').classList.remove('show');$('scn').classList.remove('show');
+ say('已載入上一局，繼續加油！');render()}
+function placePlant(){document.querySelector('.plant').style.left=`calc((100% - 21px)*${S.p0}/8 + ${S.p0*3}px - 4px)`;
+ const b=S.bd,e=$('bldg'),u=k=>`calc((100% - 21px)*${k}/8 + ${k*3}px)`,z=k=>`calc((100% - 21px)*${k}/8 + ${(k-1)*3}px)`;e.style.left=u(b.c0);e.style.top=u(b.r0);e.style.width=z(b.w);e.style.height=z(b.h)}
+function bdCells(){const o=[];for(let i=0;i<N*N;i++)if(inB(i))o.push(i);return o}
+function inB(i){const r=i/N|0,c=i%N,b=S.bd;return r>=b.r0&&r<b.r0+b.h&&c>=b.c0&&c<b.c0+b.w}
+function bMax(){let m=0;for(let i=0;i<N*N;i++)if(inB(i))m=Math.max(m,S.conc[i]);return m}
+const RBT=5;function lim(i){return S.risk&&i%N!==N-1?RBT:STD}
+function clearFx(){clearTimeout(fxT);fxT=setTimeout(()=>{if(S)S.fx={}},1600)}
+const $=id=>document.getElementById(id);
+let RNG=Math.random,curLv=null;
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const rnd=n=>Math.floor(RNG()*n);
+const LEVELS=[
+ {n:'教學一：古河道上的源頭',s:'源頭落在礫石古河道上，污染跑得又快又遠',d:'源頭剛好落在礫石古河道上，污染沿古河道跑得又快又遠。試著用水力層析找出古河道，把 PRB 和場界井放在古河道上。',seed:11,p0:1,src:[3,2],chan:[3,3,3,4,4,4,5,5],clay:[0,5],tilt:0},
+ {n:'教學二：場界旁的黏土',s:'黏土會吸住污染、再慢慢吐出來',d:'下游靠近場界有一塊黏土透鏡體，污染會滲進黏土、再慢慢釋放出來，造成拖尾。整治要有耐心，也要小心全場複驗。',seed:22,p0:2,src:[4,3],chan:[1,1,0,0,1,1,0,0],clay:[3,6],tilt:.1},
+ {n:'教學三：偏斜的流向',s:'區域坡降偏北，污染斜著跑',d:'區域水力坡降偏向北方，污染團會斜著往場界上方跑。試著用抽水試驗或水力層析判斷流向，再決定下游井和 PRB 的位置。',seed:33,p0:1,src:[6,2],chan:[7,6,6,5,4,3,2,2],clay:[5,5],tilt:1}
+];
+const ix=(r,c)=>r*N+c;
+const nb=i=>{const r=i/N|0,c=i%N,o=[];for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const R=r+a,C=c+b;if(R>=0&&R<N&&C>=0&&C<N)o.push(ix(R,C))}return o};
+
+function init(lv){
+ if(lv!==undefined)curLv=lv;D=DIF[curDif];MAXQ=D.q;BUD0=D.bud;const L=curLv==null?null:LEVELS[curLv];RNG=mulberry(L?L.seed:(Date.now()^(Math.random()*1e9)));
+ const p0=L?L.p0:1+rnd(3);
+ S={q:1,bud:BUD0,conc:new Array(N*N).fill(0),vc:new Array(N*N).fill(0),dce:new Array(N*N).fill(0),dceSeen:false,ok:new Set(),rev:null,ert:{},bored:new Map(),htK:new Set(),pk:new Map(),pick:new Set(['eos','dig']),lock:false,vcSeen:false,p0,src:L?ix(L.src[0],L.src[1]):ix(1+rnd(6),p0+rnd(2)),M:150,mat:new Array(N*N).fill(0),fines:0,vfail:0,fx:{},wh:{},chart:null,lv:curLv,dif:curDif,vi:'none',viDue:0,ssd:false,risk:false,rrev:null,wells:new Set(),mip:{},pt:new Set(),prb:new Set(),eos:[],
+  streak:0,over:false,shortage:false,rain:false,rebound:false,drought:false,flood:false,heat:false,scn:null,ptHi:new Set(),ptOff:new Map(),ptDmg:new Set(),logs:[],ev:null,dug:new Set(),srcFound:false};
+ genK(L);solveFlow();
+ {const sr=S.src/N|0,up=sr>=3&&(sr>=N-2||rnd(2)),r0=up?Math.max(0,sr-2):Math.min(N-2,sr+1);S.bd={r0,c0:p0,h:2,w:3}}
+ for(let t=0;t<12;t++){step(true);if(edgeMax()>.6)break}
+ S.init=S.conc.slice();S.initVc=S.vc.slice();S.initDce=S.dce.slice();S.initM=S.M;S.view=null;
+ placePlant();
+ // 環保局稽查井：取污染團中段、超標 2–15 倍的一格
+ const sc=S.src%N;let cand=[];for(let i=0;i<N*N;i++){const c=i%N;if(c>sc&&S.conc[i]>=2&&S.conc[i]<=15)cand.push(i)}
+ if(!cand.length)for(let i=0;i<N*N;i++)if(i!==S.src&&S.conc[i]>=1.2)cand.push(i);
+ const ep=cand[rnd(cand.length)];S.epa=ep;S.wells.add(ep);
+ const nm=`${String.fromCharCode(65+ep%N)}${(ep/N|0)+1}`;
+ sel=null;tab='inv';$('ev').innerHTML=`<div class="event" style="border-color:#7b2cbf"><b>環保局通知</b><br>稽查時在 ${nm} 既有監測井檢出 TCE ${fmt(S.conc[ep])} 倍管制標準，公告為地下水污染控制場址。貴公司受託進場調查並提出整治，限期 ${MAXQ} 季內解除列管。整治工法須先提送整治計畫、經審查核定後才能施作。</div>`;
+ if(L)$('ev').innerHTML+=`<div class="event" style="border-color:#e0b400"><b>${L.n}</b><br>${L.d}</div>`;
+ S.wh[ep]=[[0,S.conc[ep],S.vc[ep],S.dce[ep]]];
+ say('從環保局的超標井出發，往上游找源頭、往下游確認範圍。');
+ log(`環保局於 ${nm} 井檢出 TCE ${fmt(S.conc[ep])}× 管制標準，公告控制場址。`);
+ $('end').classList.remove('show');$('scn').classList.add('show');renderSites();render();
+}
+function getBest(){try{return JSON.parse(localStorage.getItem('rg_best')||'{}')}catch(e){return{}}}
+function renderSites(){const B=getBest();
+ $('sites').innerHTML=[['r','隨機場址','每局地層、源頭、流向都不同'],...LEVELS.map((l,k)=>[k,l.n,l.s])].map(([k,n,d])=>{const b=B[`${k}-${curDif}`];return `<button data-lv="${k}" class="${(k==='r'?curLv==null:curLv===k)?'on':''}"><b>${n}</b><small>${d}</small>${b?`<small class="bst">最佳（${DIF[curDif].n}）：${b.g} 級・${b.q} 季</small>`:''}</button>`}).join('');
+ $('difs').innerHTML=Object.entries(DIF).map(([k,d])=>`<button data-d="${k}" class="${curDif===k?'on':''}"><b>${d.n}</b><small>${d.s}</small></button>`).join('');
+ let sv=null;try{sv=JSON.parse(localStorage.getItem('rg_save')||'null')}catch(e){}
+ $('cont').innerHTML=sv?`<button class="next" id="resume">繼續上一局（${sv.lv==null?'隨機場址':LEVELS[sv.lv].n.split('：')[0]}・${DIF[sv.dif].n}・第 ${sv.q} 季）</button>`:''}
+
+function wv(i){return Math.max(S.conc[i],S.vc[i],S.dce[i])}
+// 異質性：平滑高斯隨機場 + 蜿蜒礫石古河道 + 黏土透鏡體（lnK）
+function gauss(){let u=0,v=0;while(!u)u=RNG();while(!v)v=RNG();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+function genK(LV){let z=Array.from({length:N*N},gauss);
+ for(let k=0;k<2;k++)z=z.map((_,i)=>{const n=nb(i);return n.reduce((a,j)=>a+z[j],0)/n.length});
+ const m=z.reduce((a,b)=>a+b,0)/z.length,sd=Math.sqrt(z.reduce((a,b)=>a+(b-m)**2,0)/z.length)||1;
+ const L=z.map(v=>.6*(v-m)/sd);
+ if(LV){LV.chan.forEach((r,c)=>{L[ix(r,c)]+=1.3});const[cr,cc]=LV.clay;[[0,0],[1,0],[0,1],[1,1]].forEach(([a,b])=>{if(cr+a<N&&cc+b<N)L[ix(cr+a,cc+b)]-=1.6})}
+ else{let r=rnd(N);for(let c=0;c<N;c++){L[ix(r,c)]+=1.2;if(RNG()<.35&&r+1<N)L[ix(r+1,c)]+=.8;r=Math.max(0,Math.min(N-1,r+rnd(3)-1))}
+  const cr=rnd(N-1),cc=2+rnd(N-4);[[0,0],[1,0],[0,1],[1,1]].forEach(([a,b])=>{if(RNG()<.85)L[ix(cr+a,cc+b)]-=1.5})}
+ S.lnK=L;S.K=L.map(Math.exp);S.tilt=LV?LV.tilt:(RNG()*2-1)*.5;S.clay=L.map(v=>v<-.7)}
+function solveFlow(){const K=S.K,hL=r=>1+S.tilt*(r-3.5)/8,hR=r=>S.tilt*(r-3.5)/8,T=(a,b)=>2*a*b/(a+b);
+ let h=Array.from({length:N*N},(_,i)=>1-(i%N+.5)/N);
+ for(let it=0;it<400;it++)for(let i=0;i<N*N;i++){const r=i/N|0,c=i%N;let sw=0,sh=0;
+  const add=(t,hh)=>{sw+=t;sh+=t*hh};
+  if(c>0)add(T(K[i],K[i-1]),h[i-1]);else add(2*K[i],hL(r));
+  if(c<N-1)add(T(K[i],K[i+1]),h[i+1]);else add(2*K[i],hR(r));
+  if(r>0)add(T(K[i],K[i-N]),h[i-N]);if(r<N-1)add(T(K[i],K[i+N]),h[i+N]);h[i]=sh/sw}
+ const out=[],tot=[];
+ for(let i=0;i<N*N;i++){const r=i/N|0,c=i%N,e=[];
+  const f=(j,t,hh)=>{const q=t*(h[i]-hh);if(q>0)e.push([j,q])};
+  if(c>0)f(i-1,T(K[i],K[i-1]),h[i-1]);
+  if(c<N-1)f(i+1,T(K[i],K[i+1]),h[i+1]);else f(-1,2*K[i],hR(r));
+  if(r>0)f(i-N,T(K[i],K[i-N]),h[i-N]);if(r<N-1)f(i+N,T(K[i],K[i+N]),h[i+N]);
+  out.push(e);tot.push(e.reduce((a,x)=>a+x[1],0))}
+ const md=[...tot].sort((a,b)=>a-b)[N*N>>1]||1,sc=.3/md;
+ S.flow=out.map((e,i)=>{let fr=e.map(([j,q])=>[j,q*sc]);const t=fr.reduce((a,x)=>a+x[1],0);if(t>.6)fr=fr.map(([j,q])=>[j,q*.6/t]);return fr});
+ S.ang=S.flow.map((e,i)=>{let x=0,y=0;e.forEach(([j,q])=>{if(j<0||j===i+1)x+=q;else if(j===i-1)x-=q;else if(j===i+N)y+=q;else y-=q});return Math.atan2(y,x)*180/Math.PI})}
+function pumpTest(i,what){const ob=[...S.wells].filter(w=>w!==i).sort((a,b)=>dist(a,i)-dist(b,i)).slice(0,2);
+ if(ob.length<2)return `${what}：觀測井不足 2 口，水位資料無法判讀。`;
+ const cs=new Set();ob.forEach(o=>lineCells(i,o).forEach(j=>cs.add(j)));
+ const mk=[...cs].reduce((a,j)=>a+S.lnK[j],0)/cs.size;let x=0,y=0;[i,...ob].forEach(j=>{x+=Math.cos(S.ang[j]*Math.PI/180);y+=Math.sin(S.ang[j]*Math.PI/180)});const an=Math.atan2(y,x)*180/Math.PI;
+ fx(i,'ring');let nw=0;cs.forEach(j=>{fx(j,'rev',.05*dist(i,j));if(!S.htK.has(j)&&!S.pk.has(j))nw++;if(!S.htK.has(j))S.pk.set(j,{l:mk,a:an})});
+ return `${what}，${ob.map(nm).join('、')} 觀測：沿線等效 K 屬於${mk>.7?'高透水（礫石）':mk<-.7?'低透水（黏土）':'中等透水'}，流向約${Math.abs(an)<5?'正東':(an<0?'東偏北 ':'東偏南 ')+Math.round(Math.abs(an))+'°'}${nw?`，新增 ${nw} 格 K 值估計`:''}。這是沿線平均，看不出中間的異質性。`}
+function dist(a,b){return Math.hypot((a/N|0)-(b/N|0),a%N-b%N)}
+function lineCells(a,b){const r0=a/N|0,c0=a%N,r1=b/N|0,c1=b%N,o=new Set();for(let t=0;t<=20;t++){o.add(ix(Math.round(r0+(r1-r0)*t/20),Math.round(c0+(c1-c0)*t/20)))}return o}
+function edgeMax(){let m=0;for(let r=0;r<N;r++)m=Math.max(m,wv(ix(r,N-1)));return m}
+function step(pre){
+ // 源頭釋出
+ if(S.M>0){let e=S.M*.065*(S.rebound?2:1);S.conc[S.src]+=e;S.M=Math.max(0,S.M-e*.3)}
+ if(S.rain)S.conc[S.src]+=6*Math.min(1,S.M/60);
+ if(S.isRb){S.isRb.forEach(([i,m])=>S.conc[i]+=m);S.isRb=null}
+ const hk=S.heat?1.5:1;
+ // ERD：馴化期效果低，之後菌群建立；碳源約 6 季耗盡。源頭區可加速 DNAPL 溶解與降解
+ const RAMP=[.12,.3,.4,.4,.32,.2];
+ S.eos=S.eos.filter(t=>{const r=Math.min(.9,RAMP[t.age]*(t.buf?1:.5)*hk);const sm=t.stall===true?'vc':t.stall===false?'none':t.stall,rD=Math.min(.9,r*(t.bio?2.2:sm==='dce'?.05:sm==='vc'?.8:1.4)),rV=Math.min(.95,r*(t.bio?3:sm==='vc'?.05:sm==='dce'?.3:2));
+  t.cells.forEach(i=>{const rm=S.conc[i]*r,dd=S.dce[i]*rD,dv=S.vc[i]*rV;S.conc[i]-=rm;S.dce[i]+=rm*.5-dd;S.vc[i]+=dd*1.6-dv;if(i===S.src)S.M=Math.max(0,S.M-r*35)});return ++t.age<RAMP.length});
+ // 抽出處理
+ const cap=new Set();S.pt.forEach(p=>{if(S.ptOff.has(p)||(S.flood&&!S.ptHi.has(p)))return;nb(p).forEach(i=>{cap.add(i);const e=ptEff(wv(i))*(S.drought?.45:1);S.conc[i]*=1-e;S.vc[i]*=1-e;S.dce[i]*=1-e;if(i===S.src)S.M=Math.max(0,S.M-4)})});
+ // 平流＋延散（TCE 與 VC 同樣隨地下水移動）
+ const a=S.rain?.45:S.drought?.18:.3,ev=S.drought?1.06:1;
+ const mv=arr=>{const d=.03,nw=new Array(N*N).fill(0);
+  for(let i=0;i<N*N;i++){const v=arr[i],r=i/N|0;if(!v)continue;
+   const up=r>0?v*d:0,dn=r<N-1?v*d:0;let gone=up+dn;if(up)nw[i-N]+=up;if(dn)nw[i+N]+=dn;
+   if(!cap.has(i)){let fs=S.flow[i].map(([j,q])=>[j,q*a/.3]);const t=fs.reduce((x,y)=>x+y[1],0);if(t>.8)fs=fs.map(([j,q])=>[j,q*.8/t]);
+    fs.forEach(([j,q])=>{let m=v*q;gone+=m;if(S.prb.has(i))m*=.1;if(j>=0)nw[j]+=m})}
+   nw[i]+=v-gone}
+  return nw.map(v=>v*.94*ev<.02?0:v*.94*ev)};
+ S.conc=mv(S.conc);S.vc=mv(S.vc);S.dce=mv(S.dce);
+ // 自然還原脫氯：本土菌在缺氧環境把少量 TCE 轉成 cis-DCE，再更少量轉成 VC
+ for(let i=0;i<N*N;i++){const t=S.conc[i]*.02,d=S.dce[i]*.02;S.conc[i]-=t;S.dce[i]+=t*.6-d;S.vc[i]+=d*1.6}
+ // 黏土基質回擴散：濃度高時滲入黏土，周圍變乾淨後再慢慢釋放
+ for(let i=0;i<N*N;i++)if(S.clay[i]){const d=.15*(S.conc[i]-S.mat[i]);S.conc[i]-=d;S.mat[i]=(S.mat[i]+d)*.985}
+ if(pre)return;
+ S.rain=false;S.rebound=false;S.drought=false;S.flood=false;S.heat=false;
+}
+
+const EVENTS=[
+ {w:38,t:'平靜的一季',d:'沒有特別狀況。'},
+ {bad:1,w:10,t:'居民陳情',d:'召開說明會，公關支出 20 萬。',f:()=>S.bud-=20},
+ {bad:1,w:10,t:'主管機關要求加測',d:'追加採樣分析 30 萬。',f:()=>S.bud-=30},
+ {bad:1,w:10,t:'藥劑缺貨',d:'下一季無法使用 ISCO 與 ERD。',f:()=>S.shortage=true},
+ {bad:1,w:12,t:'DNAPL 反彈',d:'下一季源頭釋出量加倍。',f:()=>S.rebound=true},
+ {w:6,t:'變更設計核准',d:'業主追加預算 60 萬。',f:()=>S.bud+=60},
+ {bad:1,w:8,t:'審查會延期',d:'委員時間喬不攏，審查中的計畫延後 1 季出結果。',ok:()=>!!S.rev,f:()=>S.rev.due++,a:1},
+ {bad:1,w:6,t:'環保局督察',d:'現場紀錄與工安有缺失，限期改善並罰 20 萬。',f:()=>S.bud-=20,a:1},
+ {bad:1,w:5,t:'環保局要求計畫修正',d:'現場條件與核定計畫不符，須先修正，下一季不能新增整治工法。',ok:()=>S.ok.size>0,f:()=>S.lock=true,a:1}
+];
+const CLIM=[
+ {w:6,t:'極端降雨',d:'下一季地下水流速增加 50%，水位抬升把擾動帶殘留污染再沖出來。',f:()=>S.rain=true},
+ {w:5,t:'長期乾旱',d:'下一季流速變慢、稀釋減少，濃度上升；抽出處理效率下降。',f:()=>S.drought=true},
+ {w:4,t:'都市淹水',d:'未架高、運轉中的抽出處理設備下一季停機，修復費每套 40 萬；暫停中的設備泡水，重啟時要一併修復。',f:()=>{const n=[...S.pt].filter(p=>!S.ptHi.has(p)&&!S.ptOff.has(p)).length;S.bud-=n*40;[...S.pt].forEach(p=>{if(S.ptOff.has(p)&&!S.ptHi.has(p))S.ptDmg.add(p)});S.flood=true}},
+ {w:3,t:'異常高溫',d:'微生物活性提高，下一季 ERD 降解速率 ×1.5。',f:()=>S.heat=true}
+];
+function cf(){return S.scn==='high'?1+S.q*.15:1+S.q*.03}
+function drawEvent(){const all=[...EVENTS.filter(e=>!e.ok||e.ok()).map(e=>({...e,w:e.w*(e.bad?D.ev:1)})),...CLIM.map(e=>({...e,w:e.w*cf()*D.ev,c:1}))];let tot=all.reduce((a,e)=>a+e.w,0),x=Math.random()*tot;for(const e of all){if((x-=e.w)<0)return e}return all[0]}
+function climP(){const c=CLIM.reduce((a,e)=>a+e.w*cf()*D.ev,0);return Math.round(c/(c+EVENTS.filter(e=>!e.ok||e.ok()).reduce((a,e)=>a+e.w*(e.bad?D.ev:1),0))*100)}
+const GATED=['isco','eos','prb','dig'];
+const MN={isco:'ISCO',eos:'ERD',prb:'PRB',dig:'開挖'};
+function locked(k){return GATED.includes(k)&&(!S.ok.has(k)||S.lock)}
+function subCost(){return S.ok.size?15:30+5*Math.max(0,S.pick.size-1)}
+function mlist(set){return [...set].map(k=>MN[k]).join('、')}
+
+function apply(i){
+ if(S.over||!sel)return;
+ const t=TOOLS.find(t=>t.k===sel),r=i/N|0,c=i%N;
+ let cost=t.c;
+ if(locked(sel))return say(S.lock?'計畫修正中，本季不能新增整治工法。':S.rev&&S.rev.m.has(sel)?'這個工法還在審查中。':'這個工法不在核定的整治計畫裡，要先辦計畫變更。');
+ if((sel==='isco'||sel==='eos')&&S.shortage)return say('藥劑缺貨中，本季不能注藥。');
+ if(sel==='eos'&&$('buf').checked)cost+=30;
+ if(sel==='eos'&&$('bio').checked)cost+=40;
+ if(sel==='pt'&&$('hi').checked)cost+=40;
+ if(sel==='well'&&S.wells.has(i))return say('這格已經有監測井。');
+ if((sel==='sgas'||sel==='ssd')&&!inB(i))return say('請點廠房（斜線框）內的格子。');
+ if(sel==='ssd'&&S.ssd)return say('廠房已經裝了子平板降壓系統。');
+ if(sel==='seal'&&!S.wells.has(i))return say('這格沒有監測井。');
+ if(sel==='seal'&&i===S.epa)return say('環保局的稽查井不能封。');
+ if(sel==='seal'&&S.wells.size<=4)return say('解除列管至少要 4 口井，不能再封了。');
+ if(sel==='bore'&&S.bored.has(i))return say('這格已經鑽探過了。');
+ if(sel==='slug'){if(!S.wells.has(i))return say('微水試驗要在既有的監測井上做，請點一口井。');if(S.htK.has(i)||S.pk.has(i))return say('這口井已經有 K 值資料了。')}
+ if(sel==='pump'){if(!S.wells.has(i))return say('請點一口監測井當抽水井。');if(S.wells.size<3)return say('抽水試驗要 1 口抽水井加 2 口觀測井，至少要 3 口井。')}
+ if(sel==='ht'){if(S.wells.size<3)return say('水力層析要用既有監測井輪流抽水、互相觀測，至少要 3 口井。');
+  const ws=[...S.wells],rs=ws.map(w=>w/N|0),cs=ws.map(w=>w%N),r0=Math.max(0,Math.min(...rs)-1),r1=Math.min(N-1,Math.max(...rs)+1),c0=Math.max(0,Math.min(...cs)-1),c1=Math.min(N-1,Math.max(...cs)+1);
+  S._ht=[];for(let rr=r0;rr<=r1;rr++)for(let cc=c0;cc<=c1;cc++)if(!S.htK.has(ix(rr,cc)))S._ht.push(ix(rr,cc));
+  if(!S._ht.length)return say('這個井群範圍已經做過了。多設幾口分散的井，可以擴大層析範圍。')}
+ if(sel==='pt'&&S.pt.has(i))return say('這裡已經有抽水井。');
+ if(sel==='dig'&&(c<S.p0||c>S.p0+2))return say('開挖只能在廠區（虛線框）內。');
+ if(sel==='dig'&&S.digQ===S.q)return say('開挖工程一季只能做一處，下一季再挖。');
+ if(sel==='dig'&&S.dug.has(i)){if(!(i===S.src&&!S.deep))return say(i===S.src?'源頭已經完全清除了。':'這格已經挖過了。');cost=400}
+ if(sel==='prb'&&(r===0||r===N-1))return say('PRB 需要上下各一格空間，請選中間的列。');
+ if(cost>S.bud)return say('預算不夠。');
+ S.bud-=cost;const pos=`(${String.fromCharCode(65+c)}${r+1})`;
+ if(sel==='well'){fx(i,'drill');S.wells.add(i);S.wh[i]=[[S.q-.5,S.conc[i],S.vc[i],S.dce[i]]];log(`設置監測井 ${pos}，濃度 ${fmt(S.conc[i])}×。`)}
+ if(sel==='seal'){fx(i,'seal');S.wells.delete(i);log(`封井 ${pos}，該井不再列入監測與達標判定。`)}
+ if(sel==='bore'){fx(i,'drill');const isS=i===S.src&&S.M>2;S.bored.set(i,{v:wv(i),src:isS});if(isS){S.srcFound=true;log(`土壤鑽探 ${pos}：岩心有溶劑味，檢出 DNAPL，判定為污染源！`)}else log(`土壤鑽探 ${pos}：未見 DNAPL，地下水濃度 ${fmt(wv(i))}×。`)}
+ if(sel==='ert'){for(let c2=0;c2<N;c2++){S.ert[ix(r,c2)]=S.q;fx(ix(r,c2),'ert',c2*.06)}log(`地電阻測線：第 ${r+1} 列。`)}
+ if(sel==='slug'){fx(i,'ring');S.pk.set(i,{l:S.lnK[i],a:null});log(`微水試驗 ${pos}：井位 K 屬於${S.lnK[i]>.7?'高透水（礫石）':S.lnK[i]<-.7?'低透水（黏土）':'中等透水'}。微水試驗只代表井周很小的範圍，也看不出流向。`)}
+ if(sel==='pump')log(pumpTest(i,`抽水試驗：${pos} 抽水`));
+ if(sel==='ht'){S._ht.forEach(j=>{S.htK.add(j);fx(j,'rev',.05*Math.min(...[...S.wells].map(w=>dist(w,j))))});S.wells.forEach(w=>fx(w,'ring'));log(`水力層析：用 ${S.wells.size} 口井做交叉抽水試驗，反推出 ${S._ht.length} 格的 K 值與流向。`)}
+ if(sel==='sgas'){fx(i,'drill');const m=bMax();if(m>=3){if(S.vi!=='ok'&&!S.ssd){S.vi='conf';S.viDue=S.viDue||S.q+2}log(`土壤氣體調查 ${pos}：廠房下方地下水最高約 ${fmt(m)}×，土壤氣體 TCE 偏高，<b>蒸氣入侵風險確認</b>，需裝設子平板降壓系統（SSD）。`)}else{if(!S.ssd&&S.vi!=='ok')S.vi='ok';log(`土壤氣體調查 ${pos}：土壤氣體濃度低於篩選值，蒸氣入侵風險可接受。`)}}
+ if(sel==='ssd'){bdCells().forEach((j,k)=>fx(j,'ring',k*.05));S.ssd=true;S.vi='ok';log('廠房裝設子平板降壓系統（SSD），蒸氣入侵途徑已阻斷，每季運轉 3 萬。')}
+ if(sel==='mip'){nb(i).forEach(j=>{S.mip[j]=S.q;fx(j,'mip',.08*dist(i,j))});log(`MIP 篩測 ${pos} 周邊。`)}
+ if(sel==='isco'){S.isRbUsed=1;S.isRb=S.isRb||[];nb(i).forEach(j=>{fx(j,'isco',.12*dist(i,j));const rm=S.conc[j]*.75;S.conc[j]-=rm;S.vc[j]*=.25;S.dce[j]*=.25;S.isRb.push([j,rm*.25]);if(j===S.src)S.M=Math.max(0,S.M-40)});log(`ISCO 注藥 ${pos}。土壤吸附的污染下一季會脫附回來一部分（反彈）。`)}
+ if(sel==='eos'){nb(i).forEach(j=>fx(j,'erd',.15*dist(i,j)));const b=$('buf').checked,bio=$('bio').checked;S.eos.push({cells:nb(i),buf:b,bio,stall:bio?'none':(()=>{const x=Math.random();return x<.6?'dce':x<.75?'vc':'none'})(),age:0});log(`ERD 注入 ${pos}${b?'（含 pH 緩衝）':'（未加緩衝，pH 偏低效果打折）'}${bio?'＋生物添加':''}。`)}
+ if(sel==='pt'){nb(i).forEach(j=>fx(j,'ring',.1*dist(i,j)));S.pt.add(i);const h=$('hi').checked;if(h)S.ptHi.add(i);log(`設置抽出處理系統 ${pos}${h?'（防洪架高）':''}，每季運轉 15 萬。`)}
+ if(sel==='prb'){[i-N,i,i+N].forEach((j,k)=>{S.prb.add(j);fx(j,'wall',k*.12)});log(`施作 PRB ${pos} 上下 3 格。`)}
+ if(sel==='dig'){fx(i,'dig');const again=S.dug.has(i);S.digQ=S.q;S.dug.add(i);S.conc[i]=0;S.vc[i]=0;S.dce[i]=0;if(i===S.src){if(again){S.deep=true;S.M=0;log(`加深開挖 ${pos}（含降水、擋土）：剩餘源頭完全移除。`);say('源頭已完全清除！剩下的污染團交給自然衰減和整治工法。')}else{S.M*=.2;S.srcFound=true;log(`開挖 ${pos}：挖到污染源！移除約 80% 源頭量。`);say('挖到源頭了！污染釋出大幅下降，深層殘留可加深開挖（400 萬）或搭配 ERD／ISCO。')}}else{log(`開挖 ${pos}：沒有發現源頭，土壤已清除。`)}}
+ if(!(sel==='dig'&&i===S.src))say(`${t.n} 完成，花費 ${cost} 萬。`);
+ render();clearFx();save();
+}
+
+function nextQ(){
+ if(S.over)return;
+ const op=ptOn()*15+(S.ssd?3:0)+(S.risk?8:0),smp=S.wells.size*WELLQ;S.bud-=op+smp+PMQ;
+ S.shortage=false;S.lock=false;
+ step(false);
+ const e=drawEvent();e.f&&e.f();
+ $('ev').innerHTML=`<div class="event"${e.c?' style="border-color:#b23a2a"':e.a?' style="border-color:#7b2cbf"':''}><b>${e.c?'極端氣候':e.a?'行政':'事件'}：${e.t}</b><br>${e.d}</div>`;
+ let edge=edgeMax();
+ log(`— 第 ${S.q} 季結束 —`,1);
+ log(`本季固定支出 ${op+smp+PMQ} 萬（專案管理 ${PMQ}、採樣分析 ${smp}${op?`、設備運轉與風險管理 ${op}`:''}）。`);
+ S.offHit=edge>STD;
+ if(edge>STD){S.bud-=D.fine;S.fines++;log(`下游民井檢出污染（場界 ${fmt(edge)}×），罰款 ${D.fine} 萬。`)}
+ log(`事件：${e.t}。${e.d}`);
+ if(S.rev&&S.q>=S.rev.due){const r=S.rev,chg=r.chg,pass=Math.random()<(chg?.7:.85-.08*r.m.size)+D.pass,nmz=mlist(r.m);
+  if(pass){r.m.forEach(k=>S.ok.add(k));S.rev=null;log(`${chg?'計畫變更':'整治計畫'}審查通過，核定工法：${nmz}。`);$('ev').innerHTML+=`<div class="event" style="border-color:#2a8a4a"><b>行政：${chg?'計畫變更':'整治計畫'}核定</b><br>下一季起可以施作：${nmz}。</div>`}
+  else{r.due=S.q+1;S.bud-=10;log(`${chg?'計畫變更':'整治計畫'}審查要求補件，補件費 10 萬，再審 1 季。`);$('ev').innerHTML+=`<div class="event" style="border-color:#7b2cbf"><b>行政：審查要求補件</b><br>委員要求補充資料（${nmz}），補件費 10 萬，下一季再審。</div>`}}
+ if(S.vi==='none'&&!S.ssd&&bMax()>=4){S.vi='alert';S.viDue=S.q+2;log('廠房員工反映有溶劑味，環保局要求在 2 季內完成蒸氣入侵評估。');$('ev').innerHTML+='<div class="event" style="border-color:#e2553a"><b>行政：蒸氣入侵疑慮</b><br>廠房員工反映室內有溶劑味。污染團已到廠房下方，環保局要求 2 季內完成土壤氣體調查；確認有風險就要裝子平板降壓系統（SSD）。逾期每季罰 40 萬。</div>'}
+ if((S.vi==='alert'||S.vi==='conf')&&S.q>=S.viDue){S.bud-=40;S.fines++;log('蒸氣入侵評估或改善逾期，罰款 40 萬。')}
+ if(S.rrev&&S.q>=S.rrev){if(S.vi==='alert'||S.vi==='conf'){S.rrev=S.q+1;S.bud-=10;log('風險評估審查：蒸氣入侵途徑尚未處理，委員要求補件（10 萬），再審 1 季。');$('ev').innerHTML+='<div class="event" style="border-color:#7b2cbf"><b>行政：風險評估要求補件</b><br>廠房蒸氣入侵途徑還沒處理，委員不同意。先完成土壤氣體調查或裝設 SSD。</div>'}
+  else if(Math.random()<.65+D.pass){S.risk=true;S.rrev=null;log(`健康風險評估審查通過：場內（場界以外）改以風險目標 ${RBT} 倍管制標準判定，場界仍須低於管制標準；須長期監測並限制土地用途。`);$('ev').innerHTML+=`<div class="event" style="border-color:#2a8a4a"><b>行政：風險評估核定</b><br>場內改用風險目標（${RBT} 倍管制標準）判定，場界仍要低於管制標準。之後每季多 8 萬風險管理與長期監測費。</div>`}
+  else{S.rrev=S.q+1;S.bud-=10;log('風險評估審查要求補件，補件費 10 萬，再審 1 季。');$('ev').innerHTML+='<div class="event" style="border-color:#7b2cbf"><b>行政：風險評估要求補件</b><br>委員對暴露情境有意見，補件費 10 萬，下一季再審。</div>'}}
+ if(!S.dceSeen&&[...S.wells].some(i=>S.dce[i]>=STD)){S.dceSeen=true;log('監測井檢出 cis-1,2-DCE 超標：TCE 有在脫氯，但停在 DCE 這一步。');$('ev').innerHTML+='<div class="event" style="border-color:#0f766e"><b>檢出 cis-1,2-DCE</b><br>TCE 已經開始還原脫氯，但卡在 DCE，代表缺少能繼續脫氯的菌（如 Dehalococcoides）。可以補打加「生物添加」的 ERD，或用 ISCO 氧化。</div>'}
+ if(!S.vcSeen&&[...S.wells].some(i=>S.vc[i]>=STD)){S.vcSeen=true;log('監測井檢出 VC（氯乙烯）超標：脫氯停在 VC 這一步。');$('ev').innerHTML+='<div class="event" style="border-color:#c2410c"><b>檢出 VC（氯乙烯）</b><br>DCE 繼續脫氯成 VC，但沒有完全轉成乙烯。VC 毒性更高、管制標準更嚴。可以再打一次加「生物添加」的 ERD，或用 ISCO 氧化。</div>'}
+ S.wells.forEach(i=>{(S.wh[i]=S.wh[i]||[]).push([S.q,S.conc[i],S.vc[i],S.dce[i]])});
+ const w=[...S.wells];const ok=w.length>=4&&w.some(i=>i%N===N-1)&&w.every(i=>wv(i)<lim(i));
+ S.streak=ok?S.streak+1:0;
+ S.q++;
+ if(S.streak>=3){let bad=-1,bv=0;for(let i=0;i<N*N;i++){const v=wv(i);if(v>=lim(i)&&v/lim(i)>bv/(bad<0?1:lim(bad))){bv=v;bad=i}}
+  if(bad<0&&(S.vi==='alert'||S.vi==='conf')){S.streak=2;log('環保局複驗：地下水達標，但廠房蒸氣入侵問題尚未處理，暫不同意解除列管。');$('ev').innerHTML+='<div class="event" style="border-color:#e2553a"><b>行政：複驗暫緩</b><br>地下水已達標，但廠房蒸氣入侵還沒處理，先完成土壤氣體調查或裝設 SSD。</div>'}
+  else 
+  if(bad<0)return finish(true);
+  else{let n=0;for(let i=0;i<N*N;i++)if(wv(i)>=lim(i))n++;
+  S.streak=0;S.bud-=20;S.vfail++;log(`環保局全場複驗不合格：在 ${nm(bad)} 驗出 ${fmt(bv)}× 超標（共 ${n} 處），罰 20 萬，須重新累積達標。`);
+  $('ev').innerHTML+=`<div class="event" style="border-color:#b23a2a"><b>行政：全場複驗不合格</b><br>環保局在場內 ${nm(bad)} 採樣驗出 ${fmt(bv)} 倍超標，你的監測井沒涵蓋到。罰 20 萬，達標要重新計算。</div>`}}
+ if(S.streak===2)log('所有井連續 2 季達標，提出解除列管申請，環保局下一季在全場址採樣複驗。');
+ if(S.bud<0)return finish(false,'預算透支，業主終止合約。');
+ if(S.q>MAXQ)return finish(false,`${MAXQ} 季期限已到，仍未達解除列管條件。`);
+if(innerWidth<820)document.querySelector('.news').scrollIntoView({behavior:'smooth',block:'start'});
+ save();
+ {const g=$('grid');g.classList.remove('tick');void g.offsetWidth;g.classList.add('tick')}
+ say(S.streak===2?'已提出解除列管申請，這一季環保局會在全場址複驗，場內任何一處超標都不會通過！':ok?'所有井都達標了，再撐一季就能申請解除列管。':'新的一季，看看監測數據。');
+ render();
+}
+
+function finish(win,why){
+ S.over=true;S.view='start';render();
+ let hid=0;S.conc.forEach((v,i)=>{if(!S.wells.has(i))hid=Math.max(hid,wv(i))});
+ $('eT').textContent=win?(S.risk?'解除列管（風險評估結案）':'解除列管！'):'專案失敗';
+ const u=S.q-1,pts=100-(u-6)*4+S.bud/50-S.fines*8-S.vfail*10-(S.risk?12:0),g=!win?'D':pts>=110?'S':pts>=90?'A':pts>=70?'B':'C';
+ const GC={S:'#b8860b',A:'#2a8a4a',B:'#1f6f9f',C:'#7a6656',D:'#b23a2a'},GT={S:'教科書等級的整治：調查精準、處理源頭果斷，提早結案還省下大筆預算。',A:'表現優秀，時程和經費都控制得很好。',B:'順利結案，不過時間或經費還有改進空間。',C:'驚險過關。下一局試著更早找到源頭，少被罰款。',D:'這次沒能結案。看看開局真實分布，源頭和污染團主軸在哪裡？'};
+ $('gr').textContent=g;$('gr').style.background=GC[g];
+ try{localStorage.removeItem('rg_save');if(win){const B=getBest(),k=`${S.lv==null?'r':S.lv}-${S.dif}`,o=B[k],rk='SABC';if(!o||rk.indexOf(g)<rk.indexOf(o.g)||(g===o.g&&u<o.q)){B[k]={g,q:u};localStorage.setItem('rg_best',JSON.stringify(B));$('eT').textContent+='　新紀錄！'}}}catch(e){}
+ const score=win?Math.max(0,S.bud)+(MAXQ-S.q+1)*50:0;
+ $('cmp').innerHTML=cmpHTML();
+ $('eP').innerHTML=(win?`用了 ${S.q-1} 季，剩餘預算 ${S.bud} 萬${S.fines?`，場界罰款 ${S.fines} 次`:''}${S.vfail?`，複驗不合格 ${S.vfail} 次`:''}。<br><b>${GT[g]}</b><br>得分：<b>${score}</b>${hid>3?`<br><br>不過，監測井沒涵蓋的地方還有 ${fmt(hid)}× 的殘餘污染……`:''}${S.risk?'<br>以健康風險評估結案：場內仍有低於風險目標的殘留污染，須長期監測並限制土地用途（評等扣分）。':''}${S.M>0?'<br>污染源其實還沒清乾淨。':''}`:`${why}<br>${GT.D}`);
+ $('end').classList.add('show');$('end').scrollIntoView({behavior:'smooth',block:'center'});
+}
+
+function fmt(v){return v>=10?v.toFixed(0):v.toFixed(1)}
+function col(v){return v<1?'#9fd3e6':v<3?'#f4d35e':v<10?'#ee964b':v<30?'#d1495b':'#6a1b4d'}
+function say(t){$('msg').textContent=t}
+function log(t,q){S.logs.unshift(`<p${q?' class="q"':''}>${t}</p>`);$('log').innerHTML=S.logs.join('')}
+
+// 抽出處理：高濃度時去除快，濃度低就拖尾（擴散、脫附控制）
+function ptEff(c){return .5*c/(c+3)+.04}
+function ptInf(p){const c=nb(p).filter(i=>i!==p);return .5*wv(p)+.5*c.reduce((a,i)=>a+wv(i),0)/c.length}
+function rsCost(p){const q=S.q-S.ptOff.get(p);return Math.min(60,10+5*q)+(S.ptDmg.has(p)?40:0)}
+function ptOn(){return [...S.pt].filter(p=>!S.ptOff.has(p)).length}
+function nm(i){return `${String.fromCharCode(65+i%N)}${(i/N|0)+1}`}
+function stat(a){let n=0,mx=0,sum=0;a.forEach(v=>{if(v>=STD)n++;mx=Math.max(mx,v);sum+=v});return{n,mx,sum}}
+function worst(c,v){return c.map((x,i)=>Math.max(x,v[i]))}
+function cmpHTML(){const a=stat(worst(worst(S.init,S.initVc),S.initDce||S.init.map(()=>0))),b=stat(worst(worst(S.conc,S.vc),S.dce)),red=a.sum?Math.round((1-b.sum/a.sum)*100):0;
+ return `<div><span>超標格數</span><b>${a.n} → ${b.n}</b></div><div><span>最高濃度</span><b>${fmt(a.mx)}× → ${fmt(b.mx)}×</b></div><div><span>總污染量</span><b style="color:${red>=0?'#2a8a4a':'var(--acc)'}">${red>=0?'削減 '+red:'增加 '+(-red)}%</b></div>`}
+function render(){
+ const god=!!S.view,ini=S.view==='start',arr=ini?worst(worst(S.init,S.initVc),S.initDce||S.init.map(()=>0)):worst(worst(S.conc,S.vc),S.dce),va=ini?S.initVc:S.vc,vd=ini?(S.initDce||S.init.map(()=>0)):S.dce;
+ $('vlab').textContent=ini?'開局真實分布：環保局公告時，地下真正的污染範圍':'結束時真實分布';$('vlab').classList.toggle('on',god);
+ document.querySelectorAll('#vt button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.view));
+ $('sQ').textContent=`${Math.min(S.q,MAXQ)} / ${MAXQ}`;$('subq').textContent=`${MAXQ} 季、${BUD0.toLocaleString()} 萬`;
+ $('sB').textContent=S.bud.toLocaleString();$('sB').style.color=S.bud<200?'var(--acc)':'';
+ $('sW').textContent=S.wells.size;$('sS').textContent=`${S.streak} / 3`;
+ let h='';
+ for(let i=0;i<N*N;i++){
+  const v=arr[i],c=i%N;let st='',tx='';
+  const show=god||S.wells.has(i);
+  if(show){st=`background:${col(v)};`;tx=fmt(v);if(v>=30)st+='color:#fff;'}
+  else if(S.ert[i]===S.q){const st2=i===S.src&&S.M>8?2:v>=10?1:0;st=st2?`background:${st2==2?'#6a1b4d':'#d1495b'};opacity:.75;color:#fff;`:'background:#a9b8c0;opacity:.75;';tx=st2==2?'強':st2?'異':'–'}
+  else if(S.bored.has(i)){const o=S.bored.get(i);st=`background:${col(o.v)};opacity:.8;`;tx=fmt(o.v)}
+  else if(S.mip[i]===S.q){st=`background:${col(v)};opacity:.7;`;tx=v<1?'低':v<10?'中':'高'}
+  else if(S.dug.has(i)){st='background:#8a7a6a;';}
+  const kv=god||S.htK.has(i),pe=!kv&&S.pk.get(i),kl=kv?S.lnK[i]:pe?pe.l:0,ka=kv?S.ang[i]:pe?pe.a:0,kc=(kv||pe)?(kl>.7?' kg':kl<-.7?' kc':'')+(pe?' pe':''):'',arw=(kv||(pe&&pe.a!=null))?`<span class="ar" style="transform:translateX(-50%) rotate(${ka.toFixed(0)}deg)">→</span>`:'';
+  if(ini){h+=`<button class="c${kc}" data-i="${i}" style="${st}">${arw}${i===S.epa?'<span class="bd w" style="background:#7b2cbf">環</span>':''}${i===S.src?'<span class="bd s">源</span>':''}<span class="v">${tx}</span></button>`;continue}
+  let bd='';
+  if(S.bored.has(i)&&!S.wells.has(i))bd+='<span class="bd w" style="background:#6b4f3a">鑽</span>';
+  if(S.wells.has(i))bd+=i===S.epa?'<span class="bd w" style="background:#7b2cbf">環</span>':'<span class="bd w">井</span>';
+  if(S.pt.has(i))bd+=`<span class="bd p${S.ptOff.has(i)?' off':''}">抽</span>`;
+  if(S.ptHi.has(i))bd+='<span class="bd h">高</span>';
+  if(S.eos.some(t=>t.cells.includes(i)))bd+='<span class="bd e">ERD</span>';
+  if((god||S.srcFound)&&i===S.src)bd+='<span class="bd s">源</span>';
+  else if(show&&va[i]>=STD)bd+='<span class="bd vc">VC</span>';
+  else if(show&&vd[i]>=STD)bd+='<span class="bd vc" style="background:#0f766e">DCE</span>';
+  const f=S.fx[i];
+  h+=`<button class="c${kc}${!ini&&S.prb.has(i)?' prb':''}${f?' fx-'+f.k:''}" data-i="${i}" style="${st}${f?`--d:${f.d.toFixed(2)}s;`:''}" aria-label="${String.fromCharCode(65+c)}${(i/N|0)+1}">${arw}${bd}<span class="v">${tx}</span></button>`;
+ }
+ $('clim').innerHTML=(S.scn?`<span>氣候情境：<b>${S.scn==='high'?'高排放':'低排放'}</b></span><span>本季極端事件機率：<b>${climP()}%</b></span><span>每季固定支出：<b>${PMQ+S.wells.size*WELLQ+ptOn()*15+(S.ssd?3:0)+(S.risk?8:0)} 萬</b></span>`:'<span>請先選擇氣候情境</span>')+'<button class="rst" id="tuton">新手引導</button><button class="rst" id="rst">重新開局</button>';
+ $('grid').innerHTML=h;
+ $('hlab').style.display=$('hlab2').style.display=(god||S.htK.size||S.pk.size)?'':'none';
+ $('ptl').innerHTML=[...S.pt].map(p=>{const off=S.ptOff.has(p);return `<div class="pr"><span>抽出處理 ${nm(p)}${S.ptHi.has(p)?'（架高）':''} <em>${off?`已暫停 ${S.q-S.ptOff.get(p)} 季${S.ptDmg.has(p)?'，曾泡水':''}`:(()=>{const c=ptInf(p),e=Math.round(ptEff(c)*100);return `抽出水 ${fmt(c)}×，去除率 ${e}%／季${c<1.2?'，<b style="color:var(--acc)">已拖尾</b>':''}`})()}</em></span><button data-p="${p}" class="${off?'':'off'}" ${S.over?'disabled':''}>${off?`重新啟動 ${rsCost(p)} 萬`:'暫停'}</button></div>`}).join('');
+ $('off').classList.toggle('hit',!!S.offHit);
+ $('tabs').innerHTML=[['inv','調查'],['rem','整治'],['eq',`抽水設備${S.pt.size?'（'+S.pt.size+'）':''}`]].map(([k,n])=>`<button data-t="${k}" class="${tab===k?'on':''}">${n}</button>`).join('');
+ $('tools').style.display=tab==='eq'?'none':'';$('ptl').style.display=tab==='eq'?'':'none';
+ if(tab==='eq'&&!S.pt.size)$('ptl').innerHTML='<p class="fc">還沒有抽出處理系統。到「整治」分頁設置，計畫核定前也能先做應變。</p>';
+ $('tools').innerHTML=TOOLS.filter(t=>(tab==='inv')===!!t.g).map(t=>{const lk=locked(t.k);return `<button class="tool${sel===t.k?' on':''}" data-k="${t.k}" ${S.over||lk||((t.k==='isco'||t.k==='eos')&&S.shortage)?'disabled':''}><b>${t.n}<em>${t.c} 萬</em></b>${lk?`<small class="lk">${S.lock?'計畫修正中，本季暫停':S.rev&&S.rev.m.has(t.k)?'審查中':'未列入核定計畫'}</small>`:`<small>${t.d}</small>`}</button>`}).join('');
+ $('o-buf').style.display=$('o-bio').style.display=sel==='eos'?'':'none';$('o-hi').style.display=sel==='pt'?'':'none';
+ $('opts').classList.toggle('hide',!(sel==='eos'||sel==='pt')||tab==='eq');
+ $('cancel').classList.toggle('on',!!sel);
+ const smp=S.wells.size*WELLQ,op=ptOn()*15+(S.ssd?3:0)+(S.risk?8:0);$('fc').innerHTML=`本季結束會扣固定支出 <b>${PMQ+smp+op} 萬</b>（專案管理 ${PMQ}、採樣 ${smp}${op?`、設備運轉與風險管理 ${op}`:''}），接著抽事件卡。做完這季的行動，就按下方「結束本季」。`;
+ const pl=$('plan'),left=['isco','eos','prb','dig'].filter(k=>!S.ok.has(k));pl.className='plan'+(S.ok.size&&!S.rev?' ok':'');
+ const head=S.ok.size?`<b>已核定：${mlist(S.ok)}</b>`:S.rev?'<b>整治計畫：審查中</b>':'<b>整治計畫：未提送</b>';
+ pl.innerHTML=S.rev?`<span>${head}<em>${S.rev.chg?'計畫變更審查中':'送審工法'}（${mlist(S.rev.m)}），預計第 ${S.rev.due} 季結束時出結果</em></span>`
+  :!left.length?`<span>${head}<em>所有整治工法都已核定</em></span>`
+  :`<span>${head}<em>${S.ok.size?'要加新工法須辦計畫變更（15 萬，當季審查）':'勾選要納入計畫的工法；核定前只能做調查和抽出處理應變。勾越多越彈性，但越容易被要求補件'}</em><span class="pk">${left.map(k=>`<label><input type="checkbox" data-m="${k}" ${S.pick.has(k)?'checked':''} ${S.over?'disabled':''}> ${MN[k]}</label>`).join('')}</span></span><button id="sub" ${S.over||!S.pick.size?'disabled':''}>${S.ok.size?'提送變更':'提送審查'} ${subCost()} 萬</button>`;
+ $('bldg').classList.toggle('vi',S.vi==='alert'||S.vi==='conf');$('bldg').querySelector('span').textContent=S.ssd?'廠房・SSD':S.vi==='conf'?'廠房・蒸氣入侵':S.vi==='alert'?'廠房・待評估':'廠房';
+ const rk=$('risk'),srcOk=S.srcFound&&S.M<20;rk.className='plan rk'+(S.risk?' ok':'');
+ rk.innerHTML=S.risk?`<span><b>結案策略：風險評估已核定</b><em>場內以 ${RBT} 倍管制標準判定，場界仍須低於管制標準；每季 8 萬風險管理費，結案評等會扣分</em></span>`
+  :S.rrev?`<span><b>結案策略：風險評估審查中</b><em>預計第 ${S.rrev} 季結束時出結果</em></span>`
+  :`<span><b>結案策略：一般結案</b><em>全場低於管制標準。也可以改走健康風險評估：場內放寬到 ${RBT} 倍，但要先處理源頭、處理好蒸氣入侵，結案評等也會扣分。</em></span><button id="rsub" ${S.over||!srcOk?'disabled':''}>${srcOk?'提送風險評估 80 萬':'源頭處理後才能提送'}</button>`;
+ $('next').disabled=S.over||!S.scn;
+ renderTut();drawChart();
+}
+function drawChart(){const el=$('wchart'),i=S.chart,H=S.wh[i];if(i==null||!H){el.classList.remove('on');el.innerHTML='';return}
+ el.classList.add('on');const vcOn=true,dOn=true;
+ el.innerHTML=`<div class="wh"><span>${i===S.epa?'環保局稽查井':'監測井'} ${nm(i)} 濃度趨勢${S.wells.has(i)?'':'（已封井）'}</span><button id="wclose">關閉</button></div><div class="lg2"><span><i style="background:#e07a2e"></i>TCE</span><span><i style="background:#0f766e"></i>cis-DCE</span><span><i style="background:#c2410c;border-top:2px dashed #c2410c;height:0"></i>VC</span><span><i style="background:#b23a2a;opacity:.6"></i>管制標準</span><span>縱軸為對數，各自管制標準的倍數；貼底代表未檢出</span></div><div class="fig"><svg id="wsvg" width="100%" height="200"></svg></div>`;
+ const sv=$('wsvg'),W=sv.clientWidth||320,Hh=200,l=40,r=12,t=10,b=26,lo=.05,hi=Math.max(30,...H.map(h=>Math.max(h[1],h[2],h[3]||0)))*1.2;
+ const xs=H.map(h=>h[0]),x0=Math.min(...xs,0),x1=Math.max(...xs,x0+4),X=q=>l+(q-x0)/(x1-x0)*(W-l-r),Y=v=>t+(1-(Math.log10(Math.max(v,lo))-Math.log10(lo))/(Math.log10(hi)-Math.log10(lo)))*(Hh-t-b);
+ let g='';g+=`<text x="${l-6}" y="${Y(lo)+4}" text-anchor="end" font-size="10" fill="currentColor" fill-opacity=".5">ND</text>`;[.1,1,10,100].filter(v=>v<=hi).forEach(v=>{g+=`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="currentColor" stroke-opacity=".12"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="currentColor" fill-opacity=".6">${v}</text>`});
+ g+=`<line x1="${l}" x2="${W-r}" y1="${Y(1)}" y2="${Y(1)}" stroke="#b23a2a" stroke-width="2" stroke-dasharray="6 4" opacity=".7"/>`;
+ const st=Math.max(1,Math.ceil((x1-x0)/(W<420?5:10)));for(let q=Math.ceil(x0);q<=x1;q+=st)g+=`<text x="${X(q)}" y="${Hh-8}" text-anchor="middle" font-size="11" fill="currentColor" fill-opacity=".6">${q===0?'開局':'Q'+q}</text>`;
+ const pth=k=>H.map((h,n)=>`${n?'L':'M'}${X(h[0]).toFixed(1)},${Y(h[k]||0).toFixed(1)}`).join('');
+ g+=`<path d="${pth(1)}" fill="none" stroke="#e07a2e" stroke-width="2.5"/>`+H.map(h=>`<circle cx="${X(h[0])}" cy="${Y(h[1])}" r="3" fill="#e07a2e"/>`).join('');
+ if(dOn)g+=`<path d="${pth(3)}" fill="none" stroke="#0f766e" stroke-width="2.2"/>`+H.map(h=>`<circle cx="${X(h[0])}" cy="${Y(h[3]||0)}" r="2.5" fill="#0f766e"/>`).join('');
+ if(vcOn)g+=`<path d="${pth(2)}" fill="none" stroke="#c2410c" stroke-width="2" stroke-dasharray="5 4"/>`;
+ sv.innerHTML=g}
+
+$('grid').addEventListener('click',e=>{const b=e.target.closest('.c');if(!b)return;const i=+b.dataset.i;if(!sel){if(S.wh[i]){S.chart=i;render();if(innerWidth<820)$('wchart').scrollIntoView({behavior:'smooth',block:'center'});return}return say('先在「選擇行動」選一個工具或工法；不選工具時點監測井可以看趨勢圖。')}apply(i)});
+$('wchart').addEventListener('click',e=>{if(e.target.id==='wclose'){S.chart=null;render()}});
+$('tools').addEventListener('click',e=>{const b=e.target.closest('.tool');if(!b||b.disabled)return;sel=sel===b.dataset.k?null:b.dataset.k;const t=TOOLS.find(t=>t.k===sel);say(t?`已選「${t.n}」${sel==='eos'||sel==='pt'?'，可先勾選下方加購選項':''}，點棋盤格子施作。`:'已取消選取。');render();if(t&&innerWidth<820&&!(sel==='eos'||sel==='pt'))document.querySelector('.board').scrollIntoView({behavior:'smooth',block:'center'})});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;tab=b.dataset.t;sel=null;say(tab==='eq'?'管理抽出處理系統：看抽出水濃度，拖尾就暫停。':'選一個行動，再點棋盤格子施作。');render()});
+$('cancel').addEventListener('click',()=>{sel=null;say('已取消選取。');render()});
+$('opts').addEventListener('change',()=>{const t=TOOLS.find(t=>t.k===sel);if(!t)return;let c=t.c;if(sel==='eos')c+=($('buf').checked?30:0)+($('bio').checked?40:0);if(sel==='pt'&&$('hi').checked)c+=40;say(`已選「${t.n}」，每處 ${c} 萬，點棋盤格子施作。`)});
+$('next').addEventListener('click',nextQ);
+// ===== 意見回饋 =====
+const FQ=[
+ {k:'fun',t:'整體好玩程度',o:['1 很無聊','2','3 普通','4','5 很好玩'],req:1},
+ {k:'diff',t:'難度感受',o:['太簡單','剛好','有點難','太難']},
+ {k:'real',t:'像不像真實的整治現場',o:['1 完全不像','2','3 有點像','4','5 非常像']},
+ {k:'like',t:'最喜歡的部分',m:1,o:['調查找源頭','工法取捨','水力層析與異質性','行政審查流程','極端氣候事件','蒸氣入侵與風險評估','脫氯與趨勢圖','動畫與介面']},
+ {k:'stuck',t:'最困惑或卡住的地方',ta:1},
+ {k:'who',t:'你的背景',o:['土壤地下水從業者','環工或地質相關學生','其他工程或環境背景','一般玩家']},
+ {k:'pay',t:'如果正式推出，你願意付費嗎',o:['不會付費','100 元以下','100–300 元','300 元以上','紙本版才會買']},
+ {k:'more',t:'其他建議或想加入的內容',ta:1}];
+$('fbf').innerHTML=FQ.map(q=>`<div class="fq"><b>${q.t}${q.m?' <small>（可複選）</small>':''}${q.req?' <small>（必填）</small>':''}</b>${q.ta?`<textarea name="${q.k}" maxlength="600" placeholder="自由填寫"></textarea>`:`<div class="ch">${q.o.map(o=>`<label><input type="${q.m?'checkbox':'radio'}" name="${q.k}" value="${o}">${o}</label>`).join('')}</div>`}</div>`).join('')+'<div class="fbb"><button type="submit" class="next">送出回饋</button><button type="button" class="next ghost" id="fbcp">複製文字（用 LINE 傳給作者）</button></div>';
+let FDB=null,FUID=null;
+
+function fbData(){const f=$('fbf'),a={};FQ.forEach(q=>{if(q.ta)a[q.k]=(f.elements[q.k].value||'').trim().slice(0,600);else if(q.m)a[q.k]=[...f.querySelectorAll(`input[name="${q.k}"]:checked`)].map(x=>x.value);else{const x=f.querySelector(`input[name="${q.k}"]:checked`);a[q.k]=x?x.value:''}});
+ const vt=document.querySelector('h1 small'),g=S?{lv:S.lv==null?'隨機場址':LEVELS[S.lv].n,dif:DIF[S.dif].n,scn:S.scn==='high'?'高排放':'低排放',grade:$('gr').textContent||'未結束',q:S.q-1,over:!!S.over}:{};
+ return{t:Date.now(),ver:vt?vt.textContent:'開發版',game:g,a}}
+function fbText(d){return ['【整治大作戰 試玩回饋】',`版本：${d.ver}`,`這局：${d.game.lv}／${d.game.dif}／${d.game.scn}／評等 ${d.game.grade}／${d.game.q} 季`,...FQ.map(q=>`${q.t}：${Array.isArray(d.a[q.k])?(d.a[q.k].join('、')||'—'):(d.a[q.k]||'—')}`)].join('\n')}
+function fbMsg(t,err){const e=$('fbs');e.textContent=t;e.classList.toggle('err',!!err)}
+$('fbf').addEventListener('submit',async e=>{e.preventDefault();const d=fbData();if(!d.a.fun)return fbMsg('請至少選一下「整體好玩程度」。',1);
+ if(!FDB||!FUID)return fbMsg('這個連結無法直接送出回饋。請按「複製文字」，再用 LINE 或訊息傳給作者，謝謝！',1);
+ fbMsg('送出中…');const doc=FDB.doc('feedback/'+FUID),k='e'+d.t;
+ try{try{await doc.update({[k]:d})}catch(x){await doc.set({[k]:d})}fbMsg('已送出，謝謝你的回饋！');$('fbf').reset()}
+ catch(x){fbMsg('你目前的連結只有瀏覽權限，無法直接送出。請按「複製文字」，再用 LINE 或訊息傳給作者，謝謝！',1)}});
+$('fbf').addEventListener('click',async e=>{if(e.target.id!=='fbcp')return;const tx=fbText(fbData());try{await navigator.clipboard.writeText(tx);fbMsg('已複製，可以貼到 LINE 傳給作者了。')}catch(x){fbMsg('瀏覽器不允許自動複製，請手動選取下方文字複製。',1);const ta=document.createElement('textarea');ta.value=tx;ta.style.cssText='width:100%;min-height:160px;margin-top:8px;font-size:14px';$('fbs').after(ta);ta.select()}});
+$('fbgo').addEventListener('click',()=>{const d=$('fbd');d.open=true;d.scrollIntoView({behavior:'smooth',block:'start'})});
+$('risk').addEventListener('click',e=>{if(e.target.id!=='rsub'||S.over||S.rrev||S.risk)return;if(S.bud<80)return say('預算不夠。');S.bud-=80;S.rrev=S.q+1;log(`提送健康風險評估（80 萬），審查約 2 季，預計第 ${S.rrev} 季結束時出結果。`);say('風險評估已提送，審查約 2 季。');render();save()});
+$('plan').addEventListener('change',e=>{const k=e.target.dataset.m;if(!k)return;e.target.checked?S.pick.add(k):S.pick.delete(k);render()});
+$('plan').addEventListener('click',e=>{if(e.target.id!=='sub'||S.over||S.rev)return;const m=new Set([...S.pick].filter(k=>!S.ok.has(k)));if(!m.size)return;const c=subCost();if(S.bud<c)return say('預算不夠。');S.bud-=c;const chg=S.ok.size>0;S.rev={m,due:S.q,chg};S.pick=new Set();log(`提送${chg?'計畫變更':'整治計畫'}（${mlist(m)}，${c} 萬），預計第 ${S.q} 季結束時出結果。`);say(`${chg?"計畫變更":"整治計畫"}已提送，這一季結束時出審查結果。`);render()});
+$('ptl').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b||S.over)return;const p=+b.dataset.p;if(S.ptOff.has(p)){const c=rsCost(p);if(c>S.bud)return say('預算不夠重新啟動。');S.bud-=c;const d=S.ptDmg.has(p);S.ptOff.delete(p);S.ptDmg.delete(p);log(`重新啟動抽出處理 ${nm(p)}，停機維修${d?'與泡水修復':''}費 ${c} 萬。`);log('〔免費抽水試驗〕'+pumpTest(p,`抽出處理 ${nm(p)} 重新啟動的洩降`));say(`抽出處理 ${nm(p)} 已重新啟動（花費 ${c} 萬），啟動洩降順便當了一次抽水試驗。`)}else{S.ptOff.set(p,S.q);log(`暫停抽出處理 ${nm(p)}。`);log('〔免費抽水試驗〕'+pumpTest(p,`抽出處理 ${nm(p)} 停機後的水位回升`));say(`抽出處理 ${nm(p)} 已暫停。停機的水位回升順便當了一次抽水試驗，見工作紀錄。`)}render();clearFx()});
+$('again').addEventListener('click',()=>init());
+$('clim').addEventListener('click',e=>{if(e.target.id==='rst')init();if(e.target.id==='tuton'){TUT_OFF=false;try{localStorage.removeItem('rg_tut')}catch(x){}render()}});
+$('tut').addEventListener('click',e=>{if(e.target.id!=='tskip')return;TUT_OFF=true;try{localStorage.setItem('rg_tut','1')}catch(x){}render()});
+$('difs').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;curDif=b.dataset.d;init(curLv)});
+$('cont').addEventListener('click',e=>{if(e.target.id==='resume')resume()});
+$('sites').addEventListener('click',e=>{const b=e.target.closest('[data-lv]');if(!b)return;const k=b.dataset.lv;init(k==='r'?null:+k)});
+$('scn').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;S.scn=b.dataset.s;say('氣候情境已設定，開始鑽監測井吧。');$('scn').classList.remove('show');log(`氣候情境：${S.scn==='high'?'高排放':'低排放'}。`);render()});
+$('vt').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b||!S.over)return;S.view=b.dataset.v;render();document.querySelector('.board').scrollIntoView({behavior:'smooth',block:'center'})});
+init();
+}
+</script>
+</body>
+</html>
